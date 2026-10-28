@@ -14,6 +14,12 @@ public class GitStepControllerV2 : MonoBehaviour
     public GameObject stagingAreaModel;
     public GameObject commitNodeModel;
 
+    [Header("Staging Animation")]
+    public StagingFileAnimation stagingAnimation;
+
+    [Header("Commit Animation")]
+    public CommitFileAnimation commitAnimation;
+
     [Header("Animation")]
     public float animationDuration = 0.6f;
 
@@ -25,7 +31,6 @@ public class GitStepControllerV2 : MonoBehaviour
 
     void Start()
     {
-        // Save original object scales
         if (workingFile != null)
             workingFileScale = workingFile.transform.localScale;
 
@@ -42,12 +47,27 @@ public class GitStepControllerV2 : MonoBehaviour
     {
         Debug.Log("NEXT STEP BUTTON CLICKED!");
 
+        // Do not advance past Step 3
+        if (currentStep >= 3)
+        {
+            UpdateText(
+                "Module 1 Completed!\n" +
+                "You learned the basic Git workflow."
+            );
+
+            UpdateCommand("Git Workflow Completed!");
+            return;
+        }
+
         currentStep++;
 
         switch (currentStep)
         {
             case 1:
-                ShowWithAnimation(workingFile, workingFileScale);
+                ShowWithAnimation(
+                    workingFile,
+                    workingFileScale
+                );
 
                 UpdateText(
                     "Step 1: Working Directory\n" +
@@ -58,18 +78,28 @@ public class GitStepControllerV2 : MonoBehaviour
                 break;
 
             case 2:
-                ShowWithAnimation(stagingAreaModel, stagingAreaScale);
+                ShowWithAnimation(
+                    stagingAreaModel,
+                    stagingAreaScale
+                );
 
                 UpdateText(
                     "Step 2: Staging Area\n" +
-                    "Select changes for the next commit."
+                    "Moving file into the staging area."
                 );
 
                 UpdateCommand("git add .");
+
+                StartCoroutine(
+                    PlayStagingAfterDelay()
+                );
                 break;
 
             case 3:
-                ShowWithAnimation(commitNodeModel, commitNodeScale);
+                ShowWithAnimation(
+                    commitNodeModel,
+                    commitNodeScale
+                );
 
                 UpdateText(
                     "Step 3: Commit\n" +
@@ -79,25 +109,54 @@ public class GitStepControllerV2 : MonoBehaviour
                 UpdateCommand(
                     "git commit -m \"First commit\""
                 );
-                break;
 
-            default:
-                currentStep = 3;
-
-                UpdateText(
-                    "Module 1 Completed!\n" +
-                    "You learned the basic Git workflow."
+                StartCoroutine(
+                    PlayCommitAfterDelay()
                 );
-
-                UpdateCommand("Git Workflow Completed!");
                 break;
         }
     }
 
-    // Called by the Reset Button
+    IEnumerator PlayStagingAfterDelay()
+    {
+        yield return new WaitForSeconds(
+            animationDuration
+        );
+
+        if (stagingAnimation != null)
+        {
+            stagingAnimation.PlayStagingAnimation();
+        }
+        else
+        {
+            Debug.LogWarning(
+                "Staging Animation is not assigned!"
+            );
+        }
+    }
+
+    IEnumerator PlayCommitAfterDelay()
+    {
+        yield return new WaitForSeconds(
+            animationDuration
+        );
+
+        if (commitAnimation != null)
+        {
+            commitAnimation.PlayCommitAnimation();
+        }
+        else
+        {
+            Debug.LogWarning(
+                "Commit Animation is not assigned!"
+            );
+        }
+    }
+
     public void OnResetButtonPressed()
     {
         ResetSteps();
+
         Debug.Log("RESET BUTTON CLICKED!");
     }
 
@@ -107,9 +166,28 @@ public class GitStepControllerV2 : MonoBehaviour
 
         currentStep = 0;
 
-        RestoreScaleAndHide(workingFile, workingFileScale);
-        RestoreScaleAndHide(stagingAreaModel, stagingAreaScale);
-        RestoreScaleAndHide(commitNodeModel, commitNodeScale);
+        // Reset movement animations
+        if (stagingAnimation != null)
+            stagingAnimation.ResetAnimation();
+
+        if (commitAnimation != null)
+            commitAnimation.ResetAnimation();
+
+        // Reset 3D objects
+        RestoreScaleAndHide(
+            workingFile,
+            workingFileScale
+        );
+
+        RestoreScaleAndHide(
+            stagingAreaModel,
+            stagingAreaScale
+        );
+
+        RestoreScaleAndHide(
+            commitNodeModel,
+            commitNodeScale
+        );
 
         UpdateText(
             "Git Learning: Press Next Step to begin."
@@ -118,7 +196,10 @@ public class GitStepControllerV2 : MonoBehaviour
         UpdateCommand("Git Commands");
     }
 
-    void RestoreScaleAndHide(GameObject obj, Vector3 originalScale)
+    void RestoreScaleAndHide(
+        GameObject obj,
+        Vector3 originalScale
+    )
     {
         if (obj == null)
             return;
@@ -127,11 +208,16 @@ public class GitStepControllerV2 : MonoBehaviour
         obj.SetActive(false);
     }
 
-    void ShowWithAnimation(GameObject obj, Vector3 originalScale)
+    void ShowWithAnimation(
+        GameObject obj,
+        Vector3 originalScale
+    )
     {
         if (obj == null)
         {
-            Debug.LogWarning("Git object not assigned!");
+            Debug.LogWarning(
+                "Git object not assigned!"
+            );
             return;
         }
 
@@ -143,7 +229,10 @@ public class GitStepControllerV2 : MonoBehaviour
         );
     }
 
-    IEnumerator ScaleUp(Transform target, Vector3 originalScale)
+    IEnumerator ScaleUp(
+        Transform target,
+        Vector3 originalScale
+    )
     {
         float elapsed = 0f;
 
@@ -181,4 +270,5 @@ public class GitStepControllerV2 : MonoBehaviour
             gitCommandText.text = command;
     }
 }
+
 
