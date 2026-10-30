@@ -8,19 +8,21 @@ public class GitStepControllerV2 : MonoBehaviour
     [Header("UI")]
     public TMP_Text stepInfoText;
     public TMP_Text gitCommandText;
+    public TMP_Text stepProgressText;
 
     [Header("Git Objects")]
     public GameObject workingFile;
     public GameObject stagingAreaModel;
     public GameObject commitNodeModel;
 
-    [Header("Staging Animation")]
+    [Header("File Animations")]
     public StagingFileAnimation stagingAnimation;
-
-    [Header("Commit Animation")]
     public CommitFileAnimation commitAnimation;
 
-    [Header("Animation")]
+    [Header("Workflow Arrows")]
+    public GitWorkflowArrows workflowArrows;
+
+    [Header("Animation Settings")]
     public float animationDuration = 0.6f;
 
     private int currentStep = 0;
@@ -47,116 +49,93 @@ public class GitStepControllerV2 : MonoBehaviour
     {
         Debug.Log("NEXT STEP BUTTON CLICKED!");
 
-        // Do not advance past Step 3
         if (currentStep >= 3)
         {
             UpdateText(
                 "Module 1 Completed!\n" +
-                "You learned the basic Git workflow."
-            );
+                "You learned the basic Git workflow.");
 
             UpdateCommand("Git Workflow Completed!");
+            UpdateProgress();
             return;
         }
 
         currentStep++;
+        UpdateProgress();
 
         switch (currentStep)
         {
             case 1:
                 ShowWithAnimation(
-                    workingFile,
-                    workingFileScale
-                );
+                    workingFile, workingFileScale);
 
                 UpdateText(
                     "Step 1: Working Directory\n" +
-                    "Files are created or edited here."
-                );
+                    "Files are created or edited here.");
 
                 UpdateCommand("git status");
                 break;
 
             case 2:
                 ShowWithAnimation(
-                    stagingAreaModel,
-                    stagingAreaScale
-                );
+                    stagingAreaModel, stagingAreaScale);
 
                 UpdateText(
                     "Step 2: Staging Area\n" +
-                    "Moving file into the staging area."
-                );
+                    "Moving file into the staging area.");
 
                 UpdateCommand("git add .");
 
-                StartCoroutine(
-                    PlayStagingAfterDelay()
-                );
+                if (workflowArrows != null)
+                    workflowArrows.ShowFirstArrow();
+
+                StartCoroutine(PlayStagingAfterDelay());
                 break;
 
             case 3:
                 ShowWithAnimation(
-                    commitNodeModel,
-                    commitNodeScale
-                );
+                    commitNodeModel, commitNodeScale);
 
                 UpdateText(
                     "Step 3: Commit\n" +
-                    "Save staged changes in Git history."
-                );
+                    "Save staged changes in Git history.");
 
                 UpdateCommand(
-                    "git commit -m \"First commit\""
-                );
+                    "git commit -m \"First commit\"");
 
-                StartCoroutine(
-                    PlayCommitAfterDelay()
-                );
+                if (workflowArrows != null)
+                    workflowArrows.ShowSecondArrow();
+
+                StartCoroutine(PlayCommitAfterDelay());
                 break;
         }
     }
 
     IEnumerator PlayStagingAfterDelay()
     {
-        yield return new WaitForSeconds(
-            animationDuration
-        );
+        yield return new WaitForSeconds(animationDuration);
 
         if (stagingAnimation != null)
-        {
             stagingAnimation.PlayStagingAnimation();
-        }
         else
-        {
             Debug.LogWarning(
-                "Staging Animation is not assigned!"
-            );
-        }
+                "Staging Animation is not assigned!");
     }
 
     IEnumerator PlayCommitAfterDelay()
     {
-        yield return new WaitForSeconds(
-            animationDuration
-        );
+        yield return new WaitForSeconds(animationDuration);
 
         if (commitAnimation != null)
-        {
             commitAnimation.PlayCommitAnimation();
-        }
         else
-        {
             Debug.LogWarning(
-                "Commit Animation is not assigned!"
-            );
-        }
+                "Commit Animation is not assigned!");
     }
 
     public void OnResetButtonPressed()
     {
         ResetSteps();
-
         Debug.Log("RESET BUTTON CLICKED!");
     }
 
@@ -165,41 +144,34 @@ public class GitStepControllerV2 : MonoBehaviour
         StopAllCoroutines();
 
         currentStep = 0;
+        UpdateProgress();
 
-        // Reset movement animations
         if (stagingAnimation != null)
             stagingAnimation.ResetAnimation();
 
         if (commitAnimation != null)
             commitAnimation.ResetAnimation();
 
-        // Reset 3D objects
-        RestoreScaleAndHide(
-            workingFile,
-            workingFileScale
-        );
+        if (workflowArrows != null)
+            workflowArrows.ResetArrows();
 
         RestoreScaleAndHide(
-            stagingAreaModel,
-            stagingAreaScale
-        );
+            workingFile, workingFileScale);
 
         RestoreScaleAndHide(
-            commitNodeModel,
-            commitNodeScale
-        );
+            stagingAreaModel, stagingAreaScale);
+
+        RestoreScaleAndHide(
+            commitNodeModel, commitNodeScale);
 
         UpdateText(
-            "Git Learning: Press Next Step to begin."
-        );
+            "Git Learning: Press Next Step to begin.");
 
         UpdateCommand("Git Commands");
     }
 
     void RestoreScaleAndHide(
-        GameObject obj,
-        Vector3 originalScale
-    )
+        GameObject obj, Vector3 originalScale)
     {
         if (obj == null)
             return;
@@ -209,15 +181,11 @@ public class GitStepControllerV2 : MonoBehaviour
     }
 
     void ShowWithAnimation(
-        GameObject obj,
-        Vector3 originalScale
-    )
+        GameObject obj, Vector3 originalScale)
     {
         if (obj == null)
         {
-            Debug.LogWarning(
-                "Git object not assigned!"
-            );
+            Debug.LogWarning("Git object is not assigned!");
             return;
         }
 
@@ -225,14 +193,11 @@ public class GitStepControllerV2 : MonoBehaviour
         obj.transform.localScale = Vector3.zero;
 
         StartCoroutine(
-            ScaleUp(obj.transform, originalScale)
-        );
+            ScaleUp(obj.transform, originalScale));
     }
 
     IEnumerator ScaleUp(
-        Transform target,
-        Vector3 originalScale
-    )
+        Transform target, Vector3 originalScale)
     {
         float elapsed = 0f;
 
@@ -241,16 +206,12 @@ public class GitStepControllerV2 : MonoBehaviour
             elapsed += Time.deltaTime;
 
             float t = Mathf.Clamp01(
-                elapsed / animationDuration
-            );
+                elapsed / animationDuration);
 
             t = t * t * (3f - 2f * t);
 
             target.localScale = Vector3.Lerp(
-                Vector3.zero,
-                originalScale,
-                t
-            );
+                Vector3.zero, originalScale, t);
 
             yield return null;
         }
@@ -269,6 +230,14 @@ public class GitStepControllerV2 : MonoBehaviour
         if (gitCommandText != null)
             gitCommandText.text = command;
     }
+
+    // NEW: Step Progress Indicator
+    void UpdateProgress()
+    {
+        if (stepProgressText != null)
+        {
+            stepProgressText.text =
+                "Step " + currentStep + " / 3";
+        }
+    }
 }
-
-
