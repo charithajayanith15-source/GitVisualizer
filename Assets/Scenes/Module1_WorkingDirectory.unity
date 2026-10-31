@@ -10983,6 +10983,7 @@ MonoBehaviour:
   stepInfoText: {fileID: 106960608}
   gitCommandText: {fileID: 45914891}
   stepProgressText: {fileID: 333042085}
+  startQuizButton: {fileID: 1078259023}
   workingFile: {fileID: 996746664}
   stagingAreaModel: {fileID: 292590699}
   commitNodeModel: {fileID: 396410542}
