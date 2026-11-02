@@ -18,6 +18,9 @@ public class Module4BranchController : MonoBehaviour
     [Header("Buttons")]
     public Button switchBranchButton;
 
+    [Header("Quiz Button")]
+    public GameObject startQuizButton;
+
     [Header("Animation Settings")]
     public float animationDuration = 1f;
     public float highlightDuration = 0.6f;
@@ -28,8 +31,14 @@ public class Module4BranchController : MonoBehaviour
     private Vector3 commit2Scale;
 
     private Coroutine animationRoutine;
+
     private bool branchCreated = false;
     private bool switchedToFeature = false;
+
+    void Awake()
+    {
+        HideStartQuizButton();
+    }
 
     void Start()
     {
@@ -45,6 +54,7 @@ public class Module4BranchController : MonoBehaviour
         ResetBranch();
     }
 
+    // CREATE BRANCH
     public void CreateBranch()
     {
         if (animationRoutine != null || branchCreated)
@@ -56,16 +66,20 @@ public class Module4BranchController : MonoBehaviour
         animationRoutine = StartCoroutine(BranchAnimation());
     }
 
+    // BRANCH CREATION ANIMATION
     IEnumerator BranchAnimation()
     {
         if (featureBranchLine != null)
-            yield return ScaleObject(featureBranchLine, lineScale);
+            yield return ScaleObject(
+                featureBranchLine, lineScale);
 
         if (featureCommit1 != null)
-            yield return ScaleObject(featureCommit1, commit1Scale);
+            yield return ScaleObject(
+                featureCommit1, commit1Scale);
 
         if (featureCommit2 != null)
-            yield return ScaleObject(featureCommit2, commit2Scale);
+            yield return ScaleObject(
+                featureCommit2, commit2Scale);
 
         branchCreated = true;
         animationRoutine = null;
@@ -76,9 +90,11 @@ public class Module4BranchController : MonoBehaviour
         Debug.Log("Feature Branch Created!");
     }
 
+    // SWITCH BRANCH
     public void SwitchBranch()
     {
-        if (!branchCreated || switchedToFeature ||
+        if (!branchCreated ||
+            switchedToFeature ||
             animationRoutine != null)
             return;
 
@@ -90,28 +106,44 @@ public class Module4BranchController : MonoBehaviour
         if (currentBranchText != null)
             currentBranchText.text = "Current Branch: feature";
 
-        animationRoutine = StartCoroutine(HighlightFeatureBranch());
+        HideStartQuizButton();
+
+        animationRoutine =
+            StartCoroutine(HighlightFeatureBranch());
     }
 
+    // SWITCH BRANCH ANIMATION
     IEnumerator HighlightFeatureBranch()
     {
         if (featureBranchLine != null)
-            yield return PulseObject(featureBranchLine, lineScale);
+            yield return PulseObject(
+                featureBranchLine, lineScale);
 
         if (featureCommit1 != null)
-            yield return PulseObject(featureCommit1, commit1Scale);
+            yield return PulseObject(
+                featureCommit1, commit1Scale);
 
         if (featureCommit2 != null)
-            yield return PulseObject(featureCommit2, commit2Scale);
+            yield return PulseObject(
+                featureCommit2, commit2Scale);
 
         animationRoutine = null;
 
+        // Show quiz only after animation
+        ShowStartQuizButton();
+
         Debug.Log("Switched to feature branch!");
+        Debug.Log("Module 4 Quiz Unlocked!");
     }
 
-    IEnumerator PulseObject(GameObject obj, Vector3 originalScale)
+    // HIGHLIGHT ANIMATION
+    IEnumerator PulseObject(
+        GameObject obj,
+        Vector3 originalScale)
     {
-        float duration = Mathf.Max(0.01f, highlightDuration);
+        float duration =
+            Mathf.Max(0.01f, highlightDuration);
+
         float elapsed = 0f;
 
         while (elapsed < duration)
@@ -119,11 +151,12 @@ public class Module4BranchController : MonoBehaviour
             elapsed += Time.deltaTime;
 
             float t = Mathf.Clamp01(elapsed / duration);
+
             float pulse = Mathf.Sin(t * Mathf.PI);
 
             obj.transform.localScale =
-                originalScale * (1f + pulse *
-                (highlightMultiplier - 1f));
+                originalScale *
+                (1f + pulse * (highlightMultiplier - 1f));
 
             yield return null;
         }
@@ -131,13 +164,17 @@ public class Module4BranchController : MonoBehaviour
         obj.transform.localScale = originalScale;
     }
 
-    IEnumerator ScaleObject(GameObject obj, Vector3 targetScale)
+    // SCALE ANIMATION
+    IEnumerator ScaleObject(
+        GameObject obj,
+        Vector3 targetScale)
     {
         obj.SetActive(true);
         obj.transform.localScale = Vector3.zero;
 
         float elapsed = 0f;
-        float duration = Mathf.Max(0.01f, animationDuration);
+        float duration =
+            Mathf.Max(0.01f, animationDuration);
 
         while (elapsed < duration)
         {
@@ -147,7 +184,10 @@ public class Module4BranchController : MonoBehaviour
             t = t * t * (3f - 2f * t);
 
             obj.transform.localScale =
-                Vector3.Lerp(Vector3.zero, targetScale, t);
+                Vector3.Lerp(
+                    Vector3.zero,
+                    targetScale,
+                    t);
 
             yield return null;
         }
@@ -155,6 +195,29 @@ public class Module4BranchController : MonoBehaviour
         obj.transform.localScale = targetScale;
     }
 
+    // SHOW QUIZ BUTTON
+    void ShowStartQuizButton()
+    {
+        if (startQuizButton != null)
+        {
+            startQuizButton.SetActive(true);
+
+            Debug.Log("START QUIZ BUTTON VISIBLE!");
+        }
+    }
+
+    // HIDE QUIZ BUTTON
+    public void HideStartQuizButton()
+    {
+        if (startQuizButton != null)
+        {
+            startQuizButton.SetActive(false);
+
+            Debug.Log("START QUIZ BUTTON HIDDEN!");
+        }
+    }
+
+    // RESET BRANCH
     public void ResetBranch()
     {
         if (animationRoutine != null)
@@ -174,15 +237,21 @@ public class Module4BranchController : MonoBehaviour
             gitCommandText.text = "Git Commands";
 
         if (currentBranchText != null)
-            currentBranchText.text = "Current Branch: main";
+            currentBranchText.text =
+                "Current Branch: main";
 
         if (switchBranchButton != null)
             switchBranchButton.interactable = false;
 
+        HideStartQuizButton();
+
         Debug.Log("Module 4 Branch Reset!");
     }
 
-    void HideObject(GameObject obj, Vector3 originalScale)
+    // HIDE 3D OBJECT
+    void HideObject(
+        GameObject obj,
+        Vector3 originalScale)
     {
         if (obj == null)
             return;
