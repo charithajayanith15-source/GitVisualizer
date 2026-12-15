@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -46,6 +47,16 @@ public static class GitARFreshProjectSetup
         Selection.activeObject = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("Git AR Learning ready. One ARLearning scene contains all five Git modules, working menu/quiz controls and procedural 3D previews. Open Assets/Scenes/ARLearning.unity.");
+    }
+    [MenuItem("Git AR Learning/Build Debug Android APK")]
+    public static void BuildDebugAndroidApk()
+    {
+        const string scene="Assets/Scenes/ARLearning.unity";
+        string output=Path.GetFullPath("Builds/GitARLearning-debug.apk");Directory.CreateDirectory(Path.GetDirectoryName(output));
+        var options=new BuildPlayerOptions{scenes=new[]{scene},locationPathName=output,target=BuildTarget.Android,options=BuildOptions.Development};
+        var report=BuildPipeline.BuildPlayer(options);
+        if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception("Android APK build failed: "+report.summary.result+" ("+report.summary.totalErrors+" errors)");
+        Debug.Log("Debug APK created: "+output+" ("+report.summary.totalSize+" bytes). Install on an ARCore-supported phone to verify camera permission and tracking.");
     }
     private static void EnsureFolder(string path)
     {

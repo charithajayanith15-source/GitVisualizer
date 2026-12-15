@@ -16,13 +16,14 @@ The menu command is repeatable and rebuilds the one-scene app shell and Scriptab
 - Five objective-led modules, each with four steps, command examples, on-screen subtitles, and a matching procedural 3D Git concept model.
 - 25 multiple-choice questions for each pre-lesson and post-lesson assessment; scores are saved locally with `PlayerPrefs`.
 - Buttons bind their actions in code. Module switching stays in the same scene.
-- Android plane placement uses AR Foundation. If AR tracking is unavailable (for example, in Editor preview), a visible camera-relative model is shown.
+- Android plane placement uses AR Foundation. Detected surfaces get a cyan boundary outline, leaving the model and camera view unobstructed. A tap places the model on the selected plane and lifts its lowest point just above the surface. If AR tracking is unavailable (for example, in Editor preview), a visible camera-relative model is shown.
+- Each lesson model has a matching motion cue: staged changes float, commit nodes pulse, branch rails breathe, merge/conflict parts move, and the pull-request card rises and turns.
 - The setup command generates nine lightweight, original Git concept prefabs (working file, staging area, commit, commit history, branch rails, merge point, conflict marker, local repository, and remote repository/pull request).
 - Narration recordings are not included; lesson text provides the subtitles and read-along content.
 
 ## Android build
 
-After generating the scene, switch to Android in Build Profiles and build `Assets/Scenes/ARLearning.unity`. The setup menu sets the app ID to `edu.gitar.learning`, portrait orientation, Android API 26 minimum, and both Unity input backends so AR pose tracking and touch controls are available. Confirm ARCore is enabled in **Project Settings → XR Plug-in Management → Android** and build on an ARCore-compatible device.
+After generating the scene, use **Git AR Learning → Build Debug Android APK** to create a development APK in `Builds/GitARLearning-debug.apk`, or build `Assets/Scenes/ARLearning.unity` from Android Build Profiles. The setup menu sets the app ID to `edu.gitar.learning`, portrait orientation, Android API 26 minimum, and both Unity input backends so AR pose tracking and touch controls are available. Confirm ARCore is enabled in **Project Settings → XR Plug-in Management → Android** and install on an ARCore-compatible device.
 
 No APK, phone performance measurements, or learner study findings are included. Run the checklists in `Documentation/TESTING.md`, then record real device measurements and at least eight consenting undergraduate participants' anonymous results before claiming the PDF's performance and learning targets.
 

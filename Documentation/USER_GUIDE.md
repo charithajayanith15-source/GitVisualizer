@@ -4,7 +4,7 @@
 
 The app needs an ARCore-compatible Android phone for camera tracking. In the Unity Editor it opens in preview mode, where lesson models are shown in front of the camera.
 
-1. Scan a well-lit flat surface and tap the detected surface to place the model.
+1. Scan a well-lit flat surface. Detected planes appear with a cyan boundary outline; tap the point where you want the model placed.
 2. Pick a module from the menu. The app covers Git's working tree and staging area, commits, branches, merges and conflicts, and remotes and pull requests.
 3. Read each step and its Git command, then use **NEXT** to continue. **BACK** returns one step; **MODULES** returns to the list.
 4. Select a model part to show its name and the current lesson cue.
@@ -17,6 +17,8 @@ The app needs an ARCore-compatible Android phone for camera tracking. In the Uni
 - Drag on another detected part of the surface to reposition it.
 - Pinch with two fingers to scale the model.
 - Move two fingers sideways to rotate it.
+
+Each module's 3D objects animate while the lesson is open, with motion matched to the Git idea shown (for example, commit nodes pulse and the pull-request card rises and turns).
 
 If tracking does not start, check camera permission, use brighter light, point the camera toward a textured flat surface, and move the phone slowly. A model is shown in preview mode when AR tracking is unavailable.
 

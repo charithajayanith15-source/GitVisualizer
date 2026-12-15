@@ -77,6 +77,17 @@ public sealed class GitARLearningApp : MonoBehaviour
     private ARRaycastManager raycaster; private ARPlaneManager planes; private GameObject activeModel; private bool modelPlaced;
     private Quaternion stepModelRotation=Quaternion.identity;
     private float statusMessageUntil;
+    private Material planeEdgeMaterial;
+    private Transform[] animatedParts=Array.Empty<Transform>();
+    private Vector3[] animationBasePositions=Array.Empty<Vector3>(), animationBaseScales=Array.Empty<Vector3>();
+    private Quaternion[] animationBaseRotations=Array.Empty<Quaternion>();
+    private int animationMode;
+    private float animationClock;
+    private Quaternion placementRotation=Quaternion.identity, gestureRotation=Quaternion.identity;
+    private readonly HashSet<int> uiTouchIds=new HashSet<int>();
+    private PointerEventData uiPointerData;
+    private EventSystem uiEventSystem;
+    private readonly List<RaycastResult> uiRaycastResults=new List<RaycastResult>();
     private static readonly List<ARRaycastHit> Hits = new List<ARRaycastHit>();
     private readonly Color ink = new Color(.055f,.09f,.16f), cyan = new Color(.1f,.78f,.91f), mint = new Color(.31f,.88f,.65f);
     private void Awake() { LoadContentAsset(); SetupAR(); BuildUI(); ShowHome(); }
@@ -99,20 +110,47 @@ public sealed class GitARLearningApp : MonoBehaviour
         UnityEditor.EditorUtility.SetDirty(data);UnityEditor.AssetDatabase.SaveAssets();
 #endif
     }
-    private void Update() { HandleTouch(); if(activeModel)activeModel.transform.rotation=Quaternion.Slerp(activeModel.transform.rotation,stepModelRotation,Time.deltaTime*2.5f); if(statusText==null||Time.time<=statusMessageUntil)return;if(ARSession.state==ARSessionState.SessionTracking){int planeCount=planes?planes.trackables.count:0;statusText.text=modelPlaced?"Tracking  •  drag to reposition":planeCount>0?"Surface found  •  tap a plane to place the model":"Tracking  •  move slowly over a flat surface";}else if(ARSession.state==ARSessionState.Unsupported)statusText.text="AR unavailable  •  continue with the preview model";else if(ARSession.state==ARSessionState.NeedsInstall||ARSession.state==ARSessionState.Installing)statusText.text="Install Google Play Services for AR, then reopen the app"; }
-    private void SetupAR() { raycaster = FindAnyObjectByType<ARRaycastManager>(); planes = FindAnyObjectByType<ARPlaneManager>(); }
+    private void Update() { HandleTouch(); AnimateModel(); if(activeModel){stepModelRotation=(modelPlaced?placementRotation:Quaternion.identity)*Quaternion.Euler(0,step*24f,0)*gestureRotation;activeModel.transform.rotation=Quaternion.Slerp(activeModel.transform.rotation,stepModelRotation,Time.deltaTime*2.5f);} if(statusText==null||Time.time<=statusMessageUntil)return;if(ARSession.state==ARSessionState.SessionTracking){int planeCount=planes?planes.trackables.count:0;statusText.text=modelPlaced?"Placed  •  drag on a highlighted plane to move":planeCount>0?"Surface found  •  tap a highlighted plane to place the model":"Tracking  •  move slowly over a flat surface";}else if(ARSession.state==ARSessionState.Unsupported)statusText.text="AR unavailable  •  continue with the preview model";else if(ARSession.state==ARSessionState.NeedsInstall||ARSession.state==ARSessionState.Installing)statusText.text="Install Google Play Services for AR, then reopen the app"; }
+    private void SetupAR()
+    {
+        raycaster=FindAnyObjectByType<ARRaycastManager>();planes=FindAnyObjectByType<ARPlaneManager>();
+        if(!planes)return;
+        CreatePlaneMaterials();planes.trackablesChanged.AddListener(OnPlanesChanged);
+        foreach(var plane in planes.trackables)AddPlaneVisualization(plane);
+    }
+    private void OnDestroy()
+    {
+        if(planes)planes.trackablesChanged.RemoveListener(OnPlanesChanged);
+        if(planeEdgeMaterial)Destroy(planeEdgeMaterial);
+    }
+    private void CreatePlaneMaterials()
+    {
+        var shader=Shader.Find("Universal Render Pipeline/Unlit")??Shader.Find("Unlit/Color");
+        planeEdgeMaterial=new Material(shader){name="GitAR detected plane outline",color=new Color(.12f,.82f,1f,1f)};
+        planeEdgeMaterial.SetColor("_BaseColor",new Color(.12f,.82f,1f,1f));
+    }
+    private void OnPlanesChanged(ARTrackablesChangedEventArgs<ARPlane> changes)
+    {
+        foreach(var plane in changes.added)AddPlaneVisualization(plane);
+    }
+    private void AddPlaneVisualization(ARPlane plane)
+    {
+        if(!plane||plane.GetComponent<ARPlaneMeshVisualizer>())return;
+        var outline=plane.GetComponent<LineRenderer>()??plane.gameObject.AddComponent<LineRenderer>();outline.useWorldSpace=false;outline.loop=true;outline.widthMultiplier=.02f;outline.sharedMaterial=planeEdgeMaterial;outline.startColor=new Color(.12f,.82f,1f,1f);outline.endColor=outline.startColor;outline.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;outline.receiveShadows=false;
+        plane.gameObject.AddComponent<ARPlaneMeshVisualizer>();
+    }
     private void BuildUI()
     {
         if (FindAnyObjectByType<EventSystem>() == null) { var e = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)); }
         var root = new GameObject("GitAR Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster)); canvas = root.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         var scaler = root.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1080,1920); scaler.matchWidthOrHeight = .5f;
-        var bg = Panel(root.transform,"Background",new Color(.035f,.055f,.10f, .86f),new Vector2(0,.82f),new Vector2(1,1));
+        var bg = Panel(root.transform,"Background",new Color(.035f,.055f,.10f, .88f),new Vector2(0,.88f),new Vector2(1,1));
         Label(bg.transform,"GIT  /  FIELD GUIDE",22,cyan, new Vector2(.06f,.55f),new Vector2(.8f,.9f),TextAlignmentOptions.Left);
         statusText=Label(bg.transform,"Scan a surface to place the Git model",19,Color.white,new Vector2(.06f,.1f),new Vector2(.94f,.48f),TextAlignmentOptions.Left);
         Color panelColor=new Color(ink.r,ink.g,ink.b,.94f);
-        homePanel=Panel(root.transform,"Home",panelColor,new Vector2(0,0),new Vector2(1,.60f));
-        lessonPanel=Panel(root.transform,"Lesson",panelColor,new Vector2(0,0),new Vector2(1,.60f)); lessonPanel.SetActive(false);
-        quizPanel=Panel(root.transform,"Quiz",panelColor,new Vector2(0,0),new Vector2(1,.60f)); quizPanel.SetActive(false);
+        homePanel=Panel(root.transform,"Home",panelColor,new Vector2(0,0),new Vector2(1,.50f));
+        lessonPanel=Panel(root.transform,"Lesson",panelColor,new Vector2(0,0),new Vector2(1,.50f)); lessonPanel.SetActive(false);
+        quizPanel=Panel(root.transform,"Quiz",panelColor,new Vector2(0,0),new Vector2(1,.50f)); quizPanel.SetActive(false);
         titleText=Label(lessonPanel.transform,"Lesson title",32,Color.white,new Vector2(.06f,.76f),new Vector2(.94f,.95f),TextAlignmentOptions.Left);
         stepText=Label(lessonPanel.transform,"Step 1 / 4",20,cyan,new Vector2(.06f,.68f),new Vector2(.94f,.75f),TextAlignmentOptions.Left);
         bodyText=Label(lessonPanel.transform,"Lesson explanation",24,Color.white,new Vector2(.06f,.39f),new Vector2(.94f,.67f),TextAlignmentOptions.TopLeft);
@@ -139,20 +177,85 @@ public sealed class GitARLearningApp : MonoBehaviour
     private void StartQuiz(bool post){ClearModel();postQuiz=post;quizScore=0;quizIndex=0;homePanel.SetActive(false);lessonPanel.SetActive(false);quizPanel.SetActive(true);ShowQuestion();}
     private void ShowQuestion(){foreach(Transform c in quizPanel.transform) Destroy(c.gameObject);int qi=quizIndex; Label(quizPanel.transform,postQuiz?"POST-QUIZ":"PRE-QUIZ",30,cyan,new Vector2(.06f,.86f),new Vector2(.94f,.96f),TextAlignmentOptions.Left); Label(quizPanel.transform,$"QUESTION {quizIndex+1} / 25",19,Color.white,new Vector2(.06f,.78f),new Vector2(.94f,.85f),TextAlignmentOptions.Left); Label(quizPanel.transform,questions[qi,0],25,Color.white,new Vector2(.06f,.57f),new Vector2(.94f,.77f),TextAlignmentOptions.TopLeft); string[] opts={questions[qi,1],questions[qi,2],questions[qi,3],questions[qi,4]}; for(int i=0;i<4;i++){int choice=i;float top=.54f-i*.115f;Button(quizPanel.transform,opts[i],new Vector2(.06f,top-.09f),new Vector2(.94f,top),()=>Answer(choice==int.Parse(questions[qi,5])));} }
     private void Answer(bool correct){if(correct)quizScore++;quizIndex++;if(quizIndex<questions.GetLength(0)){ShowQuestion();return;}PlayerPrefs.SetInt(postQuiz?"GitAR.PostScore":"GitAR.PreScore",quizScore);PlayerPrefs.Save();foreach(Transform c in quizPanel.transform)Destroy(c.gameObject);Label(quizPanel.transform,$"{(postQuiz?"Post":"Pre")}-quiz complete\nScore: {quizScore} / {questions.GetLength(0)}",30,Color.white,new Vector2(.06f,.5f),new Vector2(.94f,.78f),TextAlignmentOptions.Center);Button(quizPanel.transform,"BACK TO MODULES",new Vector2(.08f,.12f),new Vector2(.92f,.22f),ShowHome);}
-    private void BuildModel(int index){ClearModel(); string[] names={"Staging","Commits","Branches","Merge","Remote"}; activeModel=new GameObject("Git Concept • "+names[index]); activeModel.transform.position=Camera.main?Camera.main.transform.position+Camera.main.transform.forward*1.25f+Camera.main.transform.up*.35f:new Vector3(0,.35f,1.25f); activeModel.transform.rotation=Quaternion.identity; activeModel.transform.localScale=Vector3.one*.16f; var material=new Material(Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard")){color=cyan}; var green=new Material(material){color=mint};var orange=new Material(material){color=new Color(1,.58f,.21f)};var red=new Material(material){color=Color.red};modelMaterials.Add(material);modelMaterials.Add(green);modelMaterials.Add(orange);modelMaterials.Add(red);MakeLabel(activeModel.transform,names[index],new Vector3(0,.55f,0),material);
+    private void BuildModel(int index){ClearModel();placementRotation=Quaternion.identity;gestureRotation=Quaternion.identity;string[] names={"Staging","Commits","Branches","Merge","Remote"}; activeModel=new GameObject("Git Concept • "+names[index]); activeModel.transform.position=Camera.main?Camera.main.transform.position+Camera.main.transform.forward*1.25f+Camera.main.transform.up*.35f:new Vector3(0,.35f,1.25f); activeModel.transform.rotation=Quaternion.identity; activeModel.transform.localScale=Vector3.one*.16f; var material=new Material(Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard")){color=cyan}; var green=new Material(material){color=mint};var orange=new Material(material){color=new Color(1,.58f,.21f)};var red=new Material(material){color=Color.red};modelMaterials.Add(material);modelMaterials.Add(green);modelMaterials.Add(orange);modelMaterials.Add(red);MakeLabel(activeModel.transform,names[index],new Vector3(0,.55f,0),material);
         if(index==0){var file=Cube(activeModel.transform,"README.md",new Vector3(-.65f,0,0),new Vector3(.55f,.45f,.35f),material);MakeLabel(file.transform,"FILE",Vector3.up*.7f,material);Cube(activeModel.transform,"Staging area",new Vector3(.65f,0,0),new Vector3(.8f,.08f,.8f),green);for(int i=0;i<3;i++)Cube(activeModel.transform,"Change",new Vector3(.35f+i*.28f,.16f,0),Vector3.one*.14f,orange);}
         else if(index==1){for(int i=0;i<5;i++){var c=Sphere(activeModel.transform,"Commit "+i,new Vector3((i-2)*.48f,0,0),.25f, i==4?green:material);if(i>0)Connector(activeModel.transform,new Vector3((i-2)*.48f-.2f,0,0),new Vector3((i-3)*.48f+.2f,0,0),orange);MakeLabel(c.transform,"C"+(i+1),Vector3.up*.7f,material);}}
         else if(index==2){for(int i=0;i<6;i++){float y=i<3?i*.28f:(5-i)*.28f;Cube(activeModel.transform,"Branch rail",new Vector3((i-2.5f)*.32f,y,0),Vector3.one*.18f,i<3?material:green);if(i>0)Connector(activeModel.transform,new Vector3((i-2.5f)*.32f-.12f,y,0),new Vector3((i-3.5f)*.32f+.12f,(i-1<3?(i-1)*.28f:(5-(i-1))*.28f),0),orange);}}
         else if(index==3){for(int i=0;i<3;i++)Sphere(activeModel.transform,"Commit",new Vector3((i-1)*.5f,.28f,0),.23f,material);Sphere(activeModel.transform,"Merge commit",new Vector3(0,-.38f,0),.3f,green);Connector(activeModel.transform,new Vector3(-.5f,.2f,0),new Vector3(-.12f,-.28f,0),orange);Connector(activeModel.transform,new Vector3(.5f,.2f,0),new Vector3(.12f,-.28f,0),orange);Cube(activeModel.transform,"Conflict marker",new Vector3(0,.9f,0),new Vector3(1.15f,.08f,.12f),red);}
         else {Cube(activeModel.transform,"Local repo",new Vector3(-.7f,0,0),Vector3.one*.6f,material);Cube(activeModel.transform,"Remote repo",new Vector3(.7f,0,0),Vector3.one*.6f,green);Connector(activeModel.transform,new Vector3(-.3f,.1f,0),new Vector3(.3f,.1f,0),orange);Cube(activeModel.transform,"Pull request",new Vector3(0,.55f,0),new Vector3(.85f,.25f,.16f),orange);}
-        modelPlaced=false; }
+        ConfigureModelAnimation(index);modelPlaced=false; }
+    private void ConfigureModelAnimation(int mode)
+    {
+        animationMode=mode;animationClock=0;var selected=new List<Transform>();
+        foreach(var part in activeModel.GetComponentsInChildren<Transform>(true))
+        {
+            string n=part.name;bool animate=mode==0&&n=="Change"||mode==1&&n.StartsWith("Commit",StringComparison.Ordinal)||mode==2&&n=="Branch rail"||mode==3&&(n=="Merge commit"||n=="Conflict marker")||mode==4&&n=="Pull request";
+            if(animate)selected.Add(part);
+        }
+        animatedParts=selected.ToArray();animationBasePositions=new Vector3[animatedParts.Length];animationBaseScales=new Vector3[animatedParts.Length];animationBaseRotations=new Quaternion[animatedParts.Length];
+        for(int i=0;i<animatedParts.Length;i++){animationBasePositions[i]=animatedParts[i].localPosition;animationBaseScales[i]=animatedParts[i].localScale;animationBaseRotations[i]=animatedParts[i].localRotation;}
+    }
+    private void AnimateModel()
+    {
+        if(!activeModel||animatedParts.Length==0)return;animationClock+=Time.deltaTime;
+        for(int i=0;i<animatedParts.Length;i++)
+        {
+            var part=animatedParts[i];if(!part)continue;float wave=Mathf.Sin(animationClock*2.4f+i*.8f);part.localPosition=animationBasePositions[i];part.localScale=animationBaseScales[i];part.localRotation=animationBaseRotations[i];
+            if(animationMode==0){part.localPosition+=Vector3.up*(.10f+wave*.08f);part.localRotation*=Quaternion.Euler(0,0,wave*12f);}
+            else if(animationMode==1){part.localPosition+=Vector3.up*(.06f+wave*.06f);part.localScale*=1f+wave*.1f;}
+            else if(animationMode==2){var size=animationBaseScales[i];size.y*=1f+wave*.35f;part.localScale=size;}
+            else if(animationMode==3){if(part.name=="Merge commit"){part.localScale*=1f+wave*.14f;part.localPosition+=Vector3.up*(.04f+wave*.035f);}else part.localRotation*=Quaternion.Euler(0,0,wave*9f);}
+            else if(animationMode==4){part.localPosition+=Vector3.up*(.08f+wave*.07f);part.localRotation*=Quaternion.Euler(0,wave*14f,0);}
+        }
+    }
     private void HandleTouch()
     {
-        if(Input.touchCount==0||!activeModel)return;
-        if(Input.touchCount>=2){var a=Input.GetTouch(0);var b=Input.GetTouch(1);float oldDistance=(a.position-a.deltaPosition-b.position+b.deltaPosition).magnitude;float newDistance=(a.position-b.position).magnitude;if(oldDistance>1f)activeModel.transform.localScale=Vector3.one*Mathf.Clamp(activeModel.transform.localScale.x*newDistance/oldDistance,.08f,.65f);activeModel.transform.Rotate(0,(a.deltaPosition.x+b.deltaPosition.x)*.12f,0,Space.World);return;}
+        if(Input.touchCount==0){uiTouchIds.Clear();return;}if(!activeModel)return;
+        if(Input.touchCount>=2)
+        {
+            var a=Input.GetTouch(0);var b=Input.GetTouch(1);
+            foreach(var touch in new[]{a,b})if(touch.phase==TouchPhase.Began&&IsPointerOverUI(touch.position))uiTouchIds.Add(touch.fingerId);
+            if(uiTouchIds.Contains(a.fingerId)||uiTouchIds.Contains(b.fingerId))return;
+            float oldDistance=(a.position-a.deltaPosition-b.position+b.deltaPosition).magnitude;float newDistance=(a.position-b.position).magnitude;
+            if(oldDistance>1f)activeModel.transform.localScale=Vector3.one*Mathf.Clamp(activeModel.transform.localScale.x*newDistance/oldDistance,.08f,.65f);
+            gestureRotation=Quaternion.AngleAxis((a.deltaPosition.x+b.deltaPosition.x)*.12f,Vector3.up)*gestureRotation;return;
+        }
         Touch t=Input.GetTouch(0);
-        if(t.phase==TouchPhase.Began){var ray=Camera.main?Camera.main.ScreenPointToRay(t.position):new Ray();if(Camera.main&&Physics.Raycast(ray,out var modelHit,4f)){statusText.text="Selected: "+modelHit.collider.gameObject.name+"  •  "+lessons[module].steps[step].cue;statusMessageUntil=Time.time+2.5f;if(step==lessons[module].steps.Length-1){string[] targets={"Change","Commit","Branch rail","Conflict marker","Pull request"};if(modelHit.collider.gameObject.name.StartsWith(targets[module],StringComparison.OrdinalIgnoreCase)){challengeDone=true;statusText.text="Challenge complete!  •  "+lessons[module].objective;statusMessageUntil=Time.time+5f;}}return;}if(raycaster&&raycaster.Raycast(t.position,Hits,TrackableType.PlaneWithinPolygon)){activeModel.transform.SetPositionAndRotation(Hits[0].pose.position,Hits[0].pose.rotation);modelPlaced=true;}else if(!modelPlaced&&Camera.main)activeModel.transform.position=Camera.main.transform.position+Camera.main.transform.forward*1.25f+Camera.main.transform.up*.35f;}
-        else if(t.phase==TouchPhase.Moved&&modelPlaced&&raycaster&&raycaster.Raycast(t.position,Hits,TrackableType.PlaneWithinPolygon))activeModel.transform.position=Hits[0].pose.position;
+        if(t.phase==TouchPhase.Began&&IsPointerOverUI(t.position)){uiTouchIds.Add(t.fingerId);return;}
+        if(uiTouchIds.Contains(t.fingerId)){if(t.phase==TouchPhase.Ended||t.phase==TouchPhase.Canceled)uiTouchIds.Remove(t.fingerId);return;}
+        if(t.phase==TouchPhase.Began)
+        {
+            bool hasPlane=raycaster&&raycaster.Raycast(t.position,Hits,TrackableType.PlaneWithinPolygon);
+            if(!modelPlaced&&hasPlane){PlaceModelOnPlane(Hits[0].pose);return;}
+            if(modelPlaced&&TrySelectModelPart(t.position))return;
+            if(hasPlane){PlaceModelOnPlane(Hits[0].pose);return;}
+            if(!modelPlaced&&Camera.main)activeModel.transform.position=Camera.main.transform.position+Camera.main.transform.forward*1.25f+Camera.main.transform.up*.35f;
+        }
+        else if(t.phase==TouchPhase.Moved&&modelPlaced&&raycaster&&raycaster.Raycast(t.position,Hits,TrackableType.PlaneWithinPolygon))PlaceModelOnPlane(Hits[0].pose);
+    }
+    private bool IsPointerOverUI(Vector2 position)
+    {
+        var es=EventSystem.current;if(!es)return false;if(uiPointerData==null||uiEventSystem!=es){uiEventSystem=es;uiPointerData=new PointerEventData(es);}
+        uiPointerData.position=position;uiRaycastResults.Clear();es.RaycastAll(uiPointerData,uiRaycastResults);return uiRaycastResults.Count>0;
+    }
+    private bool TrySelectModelPart(Vector2 position)
+    {
+        if(!Camera.main)return false;var ray=Camera.main.ScreenPointToRay(position);
+        if(!Physics.Raycast(ray,out var hit,10f)||!(hit.transform==activeModel.transform||hit.transform.IsChildOf(activeModel.transform)))return false;
+        statusText.text="Selected: "+hit.collider.gameObject.name+"  •  "+lessons[module].steps[step].cue;statusMessageUntil=Time.time+2.5f;
+        if(step==lessons[module].steps.Length-1){string[] targets={"Change","Commit","Branch rail","Conflict marker","Pull request"};if(hit.collider.gameObject.name.StartsWith(targets[module],StringComparison.OrdinalIgnoreCase)){challengeDone=true;statusText.text="Challenge complete!  •  "+lessons[module].objective;statusMessageUntil=Time.time+5f;}}
+        return true;
+    }
+    private void PlaceModelOnPlane(Pose pose)
+    {
+        activeModel.transform.SetPositionAndRotation(pose.position,pose.rotation);placementRotation=pose.rotation;
+        Vector3 normal=pose.rotation*Vector3.up;float lowest=float.PositiveInfinity;
+        foreach(var renderer in activeModel.GetComponentsInChildren<Renderer>())
+        {
+            Bounds b=renderer.bounds;Vector3 e=b.extents;float radius=Mathf.Abs(normal.x)*e.x+Mathf.Abs(normal.y)*e.y+Mathf.Abs(normal.z)*e.z;
+            lowest=Mathf.Min(lowest,Vector3.Dot(b.center-pose.position,normal)-radius);
+        }
+        if(!float.IsPositiveInfinity(lowest))activeModel.transform.position+=normal*(Mathf.Max(0f,-lowest)+.005f);modelPlaced=true;
     }
     private void ClearModel(){if(activeModel)Destroy(activeModel);foreach(var g in spawned)if(g)Destroy(g);foreach(var m in modelMaterials)if(m)Destroy(m);spawned.Clear();modelMaterials.Clear();activeModel=null;}
     private GameObject Cube(Transform p,string n,Vector3 pos,Vector3 scale,Material m){var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.SetParent(p,false);g.transform.localPosition=pos;g.transform.localScale=scale;g.GetComponent<Renderer>().sharedMaterial=m;return g;}

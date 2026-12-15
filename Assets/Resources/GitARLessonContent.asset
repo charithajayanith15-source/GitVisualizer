@@ -1,0 +1,302 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8e5878329670a2a439d1852ba171d6ba, type: 3}
+  m_Name: GitARLessonContent
+  m_EditorClassIdentifier: Assembly-CSharp::GitARLessonContent
+  modules:
+  - title: 1  Working tree & staging
+    objective: Explain the working tree and stage selected changes.
+    modelKey: Staging
+    steps:
+    - title: Edit a file
+      explanation: Your working tree holds the files you are changing. Git compares
+        them with the last commit.
+      command: "working tree \u2192 file edit"
+      interactionCue: Tap the blue file to inspect it.
+    - title: Inspect changes
+      explanation: Review the diff before choosing what belongs in the next snapshot.
+      command: 'git status
+
+        git diff'
+      interactionCue: The file changes; the repository stays safe.
+    - title: Stage selected work
+      explanation: The staging area is a deliberate preview of the next commit.
+      command: git add README.md
+      interactionCue: Move the file into the green staging area.
+    - title: Check the staged diff
+      explanation: Staging lets you commit a focused set of changes.
+      command: git diff --staged
+      interactionCue: Review before you commit.
+  - title: 2  Commits & history
+    objective: Create a commit and read the project history.
+    modelKey: Commits
+    steps:
+    - title: Commit staged work
+      explanation: A commit records staged content with a message and a parent reference.
+      command: git commit -m "Explain Git"
+      interactionCue: Tap the commit node to reveal its snapshot.
+    - title: Read the history
+      explanation: Each commit points back to its parent, forming a history graph.
+      command: git log --oneline --graph
+      interactionCue: Follow the chain from newest to oldest.
+    - title: Inspect a snapshot
+      explanation: A commit identifies exact content; it is not just a label.
+      command: git show HEAD
+      interactionCue: Compare the snapshot with your working tree.
+    - title: Use clear messages
+      explanation: Describe the change so collaborators can scan history.
+      command: git commit -m "Add Git lesson"
+      interactionCue: A useful message explains the change.
+  - title: 3  Branches
+    objective: Create and switch branches without losing work.
+    modelKey: Branches
+    steps:
+    - title: Create a branch
+      explanation: A branch is a lightweight name pointing to a commit.
+      command: git branch feature/glossary
+      interactionCue: The new rail starts at the current commit.
+    - title: Switch context
+      explanation: HEAD identifies the branch or commit you currently have checked
+        out.
+      command: git switch feature/glossary
+      interactionCue: Tap a branch rail to follow it.
+    - title: Develop separately
+      explanation: Independent branches let features progress without changing main.
+      command: git commit -am "Add glossary"
+      interactionCue: New commits extend only this branch.
+    - title: Return to main
+      explanation: Switching branches updates the working tree to that branch's snapshot.
+      command: git switch main
+      interactionCue: Choose the branch you want to continue.
+  - title: 4  Merge & conflicts
+    objective: Merge a branch and resolve a conflict deliberately.
+    modelKey: Merge
+    steps:
+    - title: Start a merge
+      explanation: A merge combines histories. Git can complete it automatically
+        when changes fit.
+      command: 'git switch main
+
+        git merge feature/glossary'
+      interactionCue: The two branch rails meet at a merge point.
+    - title: Recognize a conflict
+      explanation: Conflicts need a person to choose the intended combined content.
+      command: '<<<<<<< HEAD
+
+        =======
+
+        >>>>>>> feature/glossary'
+      interactionCue: Tap the conflict marker to inspect both versions.
+    - title: Resolve and stage
+      explanation: Edit the file, remove markers, then stage the resolved result.
+      command: git add README.md
+      interactionCue: The marker clears after resolution.
+    - title: Finish the merge
+      explanation: A merge commit records both parent histories when needed.
+      command: git commit
+      interactionCue: Check that the combined branch is coherent.
+  - title: 5  Remotes & pull requests
+    objective: Synchronize a remote branch and review a proposed change.
+    modelKey: Remote
+    steps:
+    - title: Connect a remote
+      explanation: A remote is a named reference to another repository location.
+      command: git remote add origin <url>
+      interactionCue: Tap the remote repository to inspect it.
+    - title: Fetch updates
+      explanation: Fetch downloads remote history without changing your current branch.
+      command: git fetch origin
+      interactionCue: Remote-tracking branches show fetched work.
+    - title: Publish a branch
+      explanation: Push shares your local commits with the remote repository.
+      command: git push -u origin feature/glossary
+      interactionCue: Your branch is now available for review.
+    - title: Open a pull request
+      explanation: A pull request proposes review and integration into a target branch.
+      command: "Compare feature/glossary \u2192 main"
+      interactionCue: Review, discuss, then merge the proposal.
+  questions:
+  - prompt: Where do selected changes wait before a commit?
+    answers:
+    - Working tree
+    - Staging area
+    - Remote
+    - Branch
+    correctAnswer: 1
+  - prompt: Which command reviews unstaged edits?
+    answers:
+    - git log
+    - git diff
+    - git push
+    - git branch
+    correctAnswer: 1
+  - prompt: Which command stages one file?
+    answers:
+    - git add README.md
+    - git fetch
+    - git merge
+    - git remote
+    correctAnswer: 0
+  - prompt: What does staging let you choose?
+    answers:
+    - The changes in the next commit
+    - A remote URL
+    - A branch color
+    - The repository owner
+    correctAnswer: 0
+  - prompt: Which command reviews staged changes?
+    answers:
+    - git diff --staged
+    - git switch
+    - git clone
+    - git status -b
+    correctAnswer: 0
+  - prompt: What does a commit record?
+    answers:
+    - A snapshot of staged content
+    - A running server
+    - A pull request comment
+    - A directory listing
+    correctAnswer: 0
+  - prompt: What does git log show?
+    answers:
+    - Commit history
+    - Only unstaged files
+    - Remote passwords
+    - Merge conflicts only
+    correctAnswer: 0
+  - prompt: What does HEAD usually identify?
+    answers:
+    - Current checked-out position
+    - The oldest file
+    - The remote URL
+    - A conflict marker
+    correctAnswer: 0
+  - prompt: Why write a clear commit message?
+    answers:
+    - To explain the recorded change
+    - To stage every file
+    - To rename the branch
+    - To download history
+    correctAnswer: 0
+  - prompt: Which command shows a commit snapshot?
+    answers:
+    - git show HEAD
+    - git add HEAD
+    - git fetch HEAD
+    - git branch HEAD
+    correctAnswer: 0
+  - prompt: A branch name points to what?
+    answers:
+    - A commit
+    - A folder
+    - A user account
+    - A diff view
+    correctAnswer: 0
+  - prompt: Which command creates a branch?
+    answers:
+    - git branch feature
+    - git diff feature
+    - git status feature
+    - git show feature
+    correctAnswer: 0
+  - prompt: Which command switches to a branch?
+    answers:
+    - git switch feature
+    - git add feature
+    - git fetch feature
+    - git diff feature
+    correctAnswer: 0
+  - prompt: Why use a feature branch?
+    answers:
+    - Develop separately from main
+    - Delete the history
+    - Replace the staging area
+    - Skip review
+    correctAnswer: 0
+  - prompt: After a new commit on a branch, what moves?
+    answers:
+    - That branch reference
+    - All remote branches
+    - Every file in GitHub
+    - The commit's parent
+    correctAnswer: 0
+  - prompt: What does a merge combine?
+    answers:
+    - Histories from branches
+    - User accounts
+    - Repositories on disk
+    - Staged and unstaged labels
+    correctAnswer: 0
+  - prompt: When may Git report a conflict?
+    answers:
+    - Both branches changed overlapping content
+    - A commit has a message
+    - A branch has a name
+    - A file is staged
+    correctAnswer: 0
+  - prompt: Who chooses the intended conflict resolution?
+    answers:
+    - A developer reviews the alternatives
+    - Git always picks correctly
+    - The branch label
+    - The remote URL
+    correctAnswer: 0
+  - prompt: What should you do after editing a conflict?
+    answers:
+    - Remove markers and stage the resolved file
+    - Delete the repository
+    - Run git fetch only
+    - Rename HEAD
+    correctAnswer: 0
+  - prompt: A merge commit can have how many parents?
+    answers:
+    - Two
+    - Zero only
+    - Exactly one
+    - Twenty-five
+    correctAnswer: 0
+  - prompt: What is a Git remote?
+    answers:
+    - A named reference to another repository
+    - A local staging area
+    - A commit message
+    - A conflict marker
+    correctAnswer: 0
+  - prompt: What does git fetch do?
+    answers:
+    - Downloads remote history
+    - Publishes local changes
+    - Creates a commit
+    - Resolves every conflict
+    correctAnswer: 0
+  - prompt: What does git push do?
+    answers:
+    - Publishes commits to a remote
+    - Stages a local file
+    - Opens a local branch
+    - Displays a diff
+    correctAnswer: 0
+  - prompt: What does a pull request propose?
+    answers:
+    - Review and integration of changes
+    - Deleting commit history
+    - Changing local file permissions
+    - Staging a file
+    correctAnswer: 0
+  - prompt: What does git pull generally combine?
+    answers:
+    - Fetching and integrating remote changes
+    - Staging and committing
+    - Branching and deleting
+    - Reviewing and approving
+    correctAnswer: 0
