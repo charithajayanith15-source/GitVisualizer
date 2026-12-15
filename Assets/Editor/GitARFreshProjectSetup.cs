@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -21,7 +22,7 @@ public static class GitARFreshProjectSetup
         sessionObject.AddComponent<ARSession>();
         var originObject = new GameObject("XR Origin");
         var origin = originObject.AddComponent<XROrigin>();
-        origin.RequestedTrackingOriginMode = UnityEngine.XR.TrackingOriginModeFlags.Device;
+        origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Device;
         var cameraObject = new GameObject("AR Camera", typeof(Camera), typeof(AudioListener), typeof(ARCameraManager), typeof(ARCameraBackground));
         cameraObject.tag = "MainCamera";
         var poseDriver = Type.GetType("UnityEngine.InputSystem.XR.TrackedPoseDriver, Unity.InputSystem");
@@ -38,8 +39,7 @@ public static class GitARFreshProjectSetup
         PlayerSettings.productName = "Git AR Learning";
         PlayerSettings.applicationIdentifier = "edu.gitar.learning";
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-        PlayerSettings.activeInputHandler = ActiveInputHandler.Both;
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "edu.gitar.learning");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "edu.gitar.learning");
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
         GitARLearningApp.CreateDefaultContentAsset();
         CreateModelPrefabs();
