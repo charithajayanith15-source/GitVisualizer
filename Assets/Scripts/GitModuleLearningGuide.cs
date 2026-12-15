@@ -34,6 +34,14 @@ public class GitModuleLearningGuide : MonoBehaviour
     public void NextStep() { if (stepIndex < GitLearningContent.Steps[moduleIndex].Length - 1) { stepIndex++; DisplayStep(); } }
     public void ResetLesson() { stepIndex = 0; DisplayStep(); }
 
+    public void SetModule(int index)
+    {
+        moduleIndex = Mathf.Clamp(index, 0, GitLearningContent.ModuleCount - 1);
+        stepIndex = 0;
+        if (moduleTitle != null) moduleTitle.text = GitLearningContent.ModuleNames[moduleIndex];
+        DisplayStep();
+    }
+
     private void DisplayStep()
     {
         var step = GitLearningContent.Steps[moduleIndex][stepIndex];

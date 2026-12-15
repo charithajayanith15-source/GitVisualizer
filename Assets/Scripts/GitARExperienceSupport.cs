@@ -21,12 +21,17 @@ public class GitARExperienceSupport : MonoBehaviour
     private Transform placementIndicator;
     private TMP_Text status;
     private bool placed;
+    private int activeModuleIndex;
     private bool trackingPreviouslyLost;
-    private static readonly string[] ContentNames = { "GitARContent", "WorkingDirectoryModel", "StagingAreaModel", "CommitNode", "MainBranchLine", "MergePoint" };
 
     private void Start()
     {
-        if (Application.isEditor) return;
+        activeModuleIndex = Mathf.Clamp(PlayerPrefs.GetInt("GitAR.SelectedModule", 0), 0, GitLearningContent.ModuleCount - 1);
+        if (Application.isEditor)
+        {
+            PrepareModuleModel(activeModuleIndex, true);
+            return;
+        }
         ConfigureAR();
         CreateStatusUI();
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -84,19 +89,7 @@ public class GitARExperienceSupport : MonoBehaviour
         Collider indicatorCollider = indicator.GetComponent<Collider>(); if (indicatorCollider != null) Destroy(indicatorCollider);
         indicator.GetComponent<Renderer>().material.color = new Color(0.12f, 0.8f, 0.94f, 0.9f);
         indicator.SetActive(false); placementIndicator = indicator.transform;
-
-        foreach (string candidate in ContentNames)
-        {
-            GameObject content = GameObject.Find(candidate);
-            if (content != null) { placedRoot = content.transform; break; }
-        }
-        if (placedRoot != null && placedRoot.name != "GitARContent")
-        {
-            GameObject wrapper = new GameObject("GitARContent");
-            placedRoot.SetParent(wrapper.transform, true);
-            placedRoot = wrapper.transform;
-        }
-        if (placedRoot != null) placedRoot.gameObject.SetActive(false);
+        PrepareModuleModel(activeModuleIndex, false);
 
         if (FindFirstObjectByType<EventSystem>() == null)
         {
@@ -215,7 +208,7 @@ public class GitARExperienceSupport : MonoBehaviour
         if (!placed && raycaster != null && raycaster.Raycast(point, Hits, TrackableType.PlaneWithinPolygon))
         {
             Pose pose = Hits[0].pose;
-            if (placedRoot == null) placedRoot = CreateFallbackModel();
+            if (placedRoot == null) PrepareModuleModel(activeModuleIndex, false);
             placedRoot.SetPositionAndRotation(pose.position, Quaternion.Euler(0f, arCamera.transform.eulerAngles.y, 0f));
             placedRoot.gameObject.SetActive(true);
             placed = true;
@@ -223,23 +216,94 @@ public class GitARExperienceSupport : MonoBehaviour
         }
     }
 
-    private Transform CreateFallbackModel()
+    public void SetActiveModule(int moduleIndex)
     {
-        string model = "WorkingDirectoryModel";
-        switch (SceneManager.GetActiveScene().name)
+        moduleIndex = Mathf.Clamp(moduleIndex, 0, GitLearningContent.ModuleCount - 1);
+        if (moduleIndex == activeModuleIndex && placedRoot != null) return;
+        activeModuleIndex = moduleIndex;
+        placed = false;
+        if (placedRoot != null) Destroy(placedRoot.gameObject);
+        placedRoot = null;
+        if (Application.isEditor || raycaster != null) PrepareModuleModel(moduleIndex, Application.isEditor);
+        if (status != null) status.text = Application.isEditor ? "Preview model: " + GitLearningContent.ModuleNames[moduleIndex] : "Module changed · scan a flat surface, then tap to place the model";
+    }
+
+    private void PrepareModuleModel(int moduleIndex, bool showPreview)
+    {
+        string[] modelNames = { "WorkingDirectoryModel", "StagingAreaModel", "CommitNodeModel", "BranchingRailModel", "MergePointModel" };
+        GameObject prefab = Resources.Load<GameObject>("GitARModels/" + modelNames[moduleIndex]);
+        if (prefab != null)
         {
-            case "Module2_StagingArea": model = "StagingAreaModel"; break;
-            case "Module3_GitCommit": model = "CommitNodeModel"; break;
-            case "Module4_GitBranching": model = "BranchingRailModel"; break;
-            case "Module5_GitMerging": model = "MergePointModel"; break;
+            GameObject instance = Instantiate(prefab);
+            instance.name = modelNames[moduleIndex];
+            placedRoot = instance.transform;
         }
-        GameObject modelPrefab = Resources.Load<GameObject>("GitARModels/" + model);
-        if (modelPrefab != null) return Instantiate(modelPrefab).transform;
-        GameObject group = new GameObject("GitARContent");
-        GameObject platform = GameObject.CreatePrimitive(PrimitiveType.Cylinder); platform.name = "Repository Platform"; platform.transform.SetParent(group.transform, false); platform.transform.localScale = new Vector3(0.48f, 0.035f, 0.48f);
-        GameObject node = GameObject.CreatePrimitive(PrimitiveType.Sphere); node.name = "Git Commit Node"; node.transform.SetParent(group.transform, false); node.transform.localPosition = new Vector3(0, 0.17f, 0); node.transform.localScale = Vector3.one * 0.22f;
-        foreach (Renderer renderer in group.GetComponentsInChildren<Renderer>()) renderer.material.color = new Color(0.15f, 0.52f, 0.9f);
+        else placedRoot = CreateFallbackModel(moduleIndex);
+
+        if (showPreview)
+        {
+            Camera previewCamera = Camera.main;
+            Vector3 position = previewCamera != null ? previewCamera.transform.position + previewCamera.transform.forward * 1.2f : new Vector3(0f, 0.25f, 1.2f);
+            position.y = Mathf.Max(0.12f, position.y);
+            placedRoot.SetPositionAndRotation(position, Quaternion.identity);
+            placedRoot.gameObject.SetActive(true);
+            placed = true;
+        }
+        else
+        {
+            placedRoot.position = Vector3.zero;
+            placedRoot.gameObject.SetActive(false);
+        }
+    }
+
+    private Transform CreateFallbackModel(int moduleIndex)
+    {
+        string[] modelNames = { "WorkingDirectoryModel", "StagingAreaModel", "CommitNodeModel", "BranchingRailModel", "MergePointModel" };
+        GameObject group = new GameObject(modelNames[moduleIndex]);
+        GitObjectInfo info = group.AddComponent<GitObjectInfo>();
+        info.information = GitLearningContent.ModuleNames[moduleIndex] + " 3D learning model";
+        Color[] colors = { new Color(0.18f, 0.5f, 0.9f), new Color(0.15f, 0.68f, 0.45f), new Color(0.1f, 0.75f, 0.85f), new Color(1f, 0.52f, 0.16f), new Color(0.62f, 0.36f, 0.88f) };
+        Color primary = colors[moduleIndex];
+        AddPrimitive(group.transform, PrimitiveType.Cube, "Git Model Base", new Vector3(0, 0, 0), new Vector3(0.58f, 0.1f, 0.42f), new Color(0.12f, 0.19f, 0.28f));
+        if (moduleIndex == 0)
+        {
+            AddPrimitive(group.transform, PrimitiveType.Cube, "Working File A", new Vector3(-0.14f, 0.16f, 0), new Vector3(0.18f, 0.22f, 0.22f), primary);
+            AddPrimitive(group.transform, PrimitiveType.Cube, "Working File B", new Vector3(0.14f, 0.16f, 0), new Vector3(0.18f, 0.22f, 0.22f), Color.cyan);
+        }
+        else if (moduleIndex == 1)
+        {
+            AddPrimitive(group.transform, PrimitiveType.Cylinder, "Staging Ring", new Vector3(0, 0.1f, 0), new Vector3(0.34f, 0.035f, 0.34f), primary);
+            AddPrimitive(group.transform, PrimitiveType.Cube, "Staged File", new Vector3(0, 0.23f, 0), new Vector3(0.18f, 0.18f, 0.06f), Color.white);
+        }
+        else if (moduleIndex == 2)
+        {
+            AddPrimitive(group.transform, PrimitiveType.Sphere, "Commit Node", new Vector3(0, 0.25f, 0), Vector3.one * 0.27f, primary);
+            AddPrimitive(group.transform, PrimitiveType.Cube, "Commit Parent", new Vector3(0, 0.12f, 0), new Vector3(0.045f, 0.22f, 0.045f), Color.white);
+        }
+        else if (moduleIndex == 3)
+        {
+            AddPrimitive(group.transform, PrimitiveType.Cube, "Main Branch Rail", new Vector3(0, 0.1f, 0.11f), new Vector3(0.48f, 0.035f, 0.045f), Color.cyan);
+            AddPrimitive(group.transform, PrimitiveType.Cube, "Feature Branch Rail", new Vector3(0, 0.16f, -0.1f), new Vector3(0.42f, 0.035f, 0.045f), primary);
+            AddPrimitive(group.transform, PrimitiveType.Sphere, "Feature Commit", new Vector3(0.2f, 0.24f, -0.1f), Vector3.one * 0.12f, primary);
+        }
+        else
+        {
+            AddPrimitive(group.transform, PrimitiveType.Cube, "Main Merge Path", new Vector3(0, 0.1f, 0.11f), new Vector3(0.48f, 0.035f, 0.045f), Color.cyan);
+            AddPrimitive(group.transform, PrimitiveType.Cube, "Feature Merge Path", new Vector3(0, 0.1f, -0.11f), new Vector3(0.48f, 0.035f, 0.045f), new Color(1f, 0.5f, 0.15f));
+            AddPrimitive(group.transform, PrimitiveType.Sphere, "Merge Point", new Vector3(0.16f, 0.22f, 0), Vector3.one * 0.16f, primary);
+        }
         return group.transform;
+    }
+
+    private static GameObject AddPrimitive(Transform parent, PrimitiveType shape, string objectName, Vector3 position, Vector3 scale, Color color)
+    {
+        GameObject part = GameObject.CreatePrimitive(shape);
+        part.name = objectName;
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = position;
+        part.transform.localScale = scale;
+        part.GetComponent<Renderer>().material.color = color;
+        return part;
     }
 
     private static bool IsPointerOverUI(Vector2 screenPosition)

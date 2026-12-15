@@ -70,7 +70,8 @@ public class GitARAppPageController : MonoBehaviour
     {
         PlayerPrefs.SetInt("GitAR.SelectedModule", index);
         PlayerPrefs.Save();
-        SceneManager.LoadScene(GitARSceneNavigator.ModuleSceneName(index));
+        if (Application.CanStreamedLevelBeLoaded("ARLearning")) SceneManager.LoadScene("ARLearning");
+        else SceneManager.LoadScene(GitARSceneNavigator.ModuleSceneName(index));
     }
 
     private void ShowResults()

@@ -34,12 +34,12 @@ public static class GitARProjectBuilder
         CreateResults();
         CreateSettings();
         CreateAbout();
-        SetupModuleScenes();
+        CreateCombinedLearningScene();
         SetupPlayerSettings();
         SetupBuildScenes();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("Git AR Learning pages created. Open Assets/Scenes/App/MainMenu.unity to review the app entry page.");
+        Debug.Log("Git AR Learning pages created. Open Assets/Scenes/App/ARLearning.unity to review the combined five-module AR scene.");
     }
 
     private static void CreateMainMenu()
@@ -326,6 +326,72 @@ public static class GitARProjectBuilder
         }
     }
 
+    private static void CreateCombinedLearningScene()
+    {
+        string[] modulePaths =
+        {
+            "Assets/Scenes/Module1_WorkingDirectory.unity",
+            "Assets/Scenes/Module2_StagingArea.unity",
+            "Assets/Scenes/Module3_GitCommit.unity",
+            "Assets/Scenes/Module4_GitBranching.unity",
+            "Assets/Scenes/Module5_GitMerging.unity"
+        };
+        Scene combined = EditorSceneManager.OpenScene(modulePaths[0], OpenSceneMode.Single);
+        GameObject[] firstModuleObjects = combined.GetRootGameObjects();
+        GameObject runtimeRoot = new GameObject("Git AR Runtime");
+        GameObject modulesGroup = new GameObject("Five Git Learning Modules");
+        modulesGroup.transform.SetParent(runtimeRoot.transform, false);
+        GameObject[] roots = new GameObject[GitLearningContent.ModuleCount];
+        roots[0] = GroupModuleRoots(firstModuleObjects, 0, modulesGroup.transform, true, runtimeRoot, modulesGroup);
+
+        for (int i = 1; i < modulePaths.Length; i++)
+        {
+            Scene source = EditorSceneManager.OpenScene(modulePaths[i], OpenSceneMode.Additive);
+            GameObject[] sourceObjects = source.GetRootGameObjects();
+            EditorSceneManager.SetActiveScene(combined);
+            EditorSceneManager.MergeScenes(source, combined);
+            roots[i] = GroupModuleRoots(sourceObjects, i, modulesGroup.transform, false, runtimeRoot, modulesGroup);
+        }
+
+        EditorSceneManager.SetActiveScene(combined);
+        GitARSingleSceneController controller = runtimeRoot.AddComponent<GitARSingleSceneController>();
+        controller.moduleRoots = roots;
+        controller.initialModule = 0;
+        runtimeRoot.AddComponent<GitARModuleNavigation>();
+        runtimeRoot.AddComponent<GitARExperienceSupport>();
+        if (Object.FindFirstObjectByType<EventSystem>() == null)
+        {
+            GameObject events = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+        }
+        EditorSceneManager.MarkSceneDirty(combined);
+        EditorSceneManager.SaveScene(combined, "Assets/Scenes/App/ARLearning.unity");
+    }
+
+    private static GameObject GroupModuleRoots(GameObject[] sourceObjects, int moduleIndex, Transform modulesParent, bool preserveSharedInfrastructure, GameObject runtimeRoot, GameObject modulesGroup)
+    {
+        string[] labels = { "1 Working Directory", "2 Staging Area", "3 Git Commit", "4 Git Branching", "5 Git Merging" };
+        GameObject moduleRoot = new GameObject(labels[moduleIndex]);
+        moduleRoot.transform.SetParent(modulesParent, false);
+        moduleRoot.SetActive(moduleIndex == 0);
+        foreach (GameObject root in sourceObjects)
+        {
+            if (root == moduleRoot || root == modulesGroup || root == runtimeRoot) continue;
+            if (IsSharedInfrastructure(root.name))
+            {
+                if (!preserveSharedInfrastructure) Object.DestroyImmediate(root);
+                continue;
+            }
+            root.transform.SetParent(moduleRoot.transform, true);
+        }
+        return moduleRoot;
+    }
+
+    private static bool IsSharedInfrastructure(string objectName)
+    {
+        return objectName == "AR Session" || objectName == "AR Session Origin" || objectName == "XR Origin" ||
+               objectName == "Main Camera" || objectName == "EventSystem" || objectName == "Directional Light";
+    }
+
     private static void SetupPlayerSettings()
     {
         PlayerSettings.productName = "Git AR Learning";
@@ -351,13 +417,12 @@ public static class GitARProjectBuilder
         scenes.Add(new EditorBuildSettingsScene("Assets/Scenes/App/SplashScreen.unity", true));
         scenes.Add(new EditorBuildSettingsScene("Assets/Scenes/App/MainMenu.unity", true));
         scenes.Add(new EditorBuildSettingsScene("Assets/Scenes/App/ModuleSelection.unity", true));
+        scenes.Add(new EditorBuildSettingsScene("Assets/Scenes/App/ARLearning.unity", true));
         scenes.Add(new EditorBuildSettingsScene("Assets/Scenes/App/PreQuiz.unity", true));
         scenes.Add(new EditorBuildSettingsScene("Assets/Scenes/App/PostQuiz.unity", true));
         scenes.Add(new EditorBuildSettingsScene("Assets/Scenes/App/Results.unity", true));
         scenes.Add(new EditorBuildSettingsScene("Assets/Scenes/App/Settings.unity", true));
         scenes.Add(new EditorBuildSettingsScene("Assets/Scenes/App/About.unity", true));
-        string[] modules = { "Module1_WorkingDirectory", "Module2_StagingArea", "Module3_GitCommit", "Module4_GitBranching", "Module5_GitMerging" };
-        foreach (string module in modules) scenes.Add(new EditorBuildSettingsScene("Assets/Scenes/" + module + ".unity", true));
         EditorBuildSettings.scenes = scenes.ToArray();
     }
 

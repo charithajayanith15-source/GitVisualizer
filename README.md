@@ -11,7 +11,7 @@ The repository already contains the five original module scenes and AR packages.
 1. In Unity Hub, open this folder with **Unity 6000.3.26f1**.
 2. Wait for package import and script compilation to finish. Resolve any Console errors before proceeding.
 3. In the Unity Editor menu, choose **Git AR Learning → Build App Pages and Android Setup**.
-4. Wait for the confirmation message in the Console. This creates the app scenes and eight mobile-friendly concept prefabs, sets the Android app ID and ARCore requirement, and adds all scenes to Build Settings.
+4. Wait for the confirmation message in the Console. This creates the app pages and eight mobile-friendly concept prefabs, combines all five lessons into `Assets/Scenes/App/ARLearning.unity`, sets the Android app ID and ARCore startup, and adds the app scenes to Build Settings.
 
 The setup menu item is in `Assets/Editor/GitARProjectBuilder.cs`. It is safe to run again after importing the project; it rewrites the generated app pages and prefabs.
 
@@ -21,8 +21,8 @@ The setup menu item is in `Assets/Editor/GitARProjectBuilder.cs`. It is safe to 
 Assets/
   Editor/                 Editor setup command and app scene generator
   Resources/GitARModels/  Eight generated educational prefabs
-  Scenes/                 Five existing AR module scenes
-  Scenes/App/             Splash, menu, selection, quiz, results, settings, about
+  Scenes/                 Five original lesson scenes retained as source content
+  Scenes/App/             One combined ARLearning scene plus splash, menu, selection, quiz, results, settings, about
   Scripts/                Existing module scripts and shared learning systems
   XR/                     ARCore, AR Foundation, XR loader settings
   MobileARTemplateAssets/ Existing mobile AR interaction assets
@@ -38,7 +38,8 @@ Documentation/            Testing checklist, study plan, and learner questionnai
 | `GitLearningContent.cs` | Shared explanations, commands, and distinct pre/post question sets for all five modules |
 | `GitModuleLearningGuide.cs` | Previous, next, reset, step number, progress, explanation, command, and narration replay placeholder |
 | `GitQuizSceneController.cs` | 25-question pre-test and post-test, feedback, automatic advance, retry path, and local score storage |
-| `GitARSceneNavigator.cs` | Navigation between the app pages and module scenes; adds a module guide and navigation bar |
+| `GitARSceneNavigator.cs` | Navigation between app pages and modules; adds the lesson guide and navigation bar |
+| `GitARSingleSceneController.cs` | Activates one of the five lesson hierarchies inside the combined ARLearning scene |
 | `GitARExperienceSupport.cs` | Horizontal plane detection, plane visualization, center reticle, touch placement, reposition, tap labels, pinch scaling, two-finger rotation, tracking status, and placement reset |
 | `GitARAppPageController.cs` | App page actions, volume settings, and results summary |
 | `GitARProjectBuilder.cs` | One-time editor setup that generates the app pages, eight distinct prefabs, and scene list |
@@ -50,7 +51,7 @@ Scores are stored locally using Unity `PlayerPrefs`. Pre-test and post-test ques
 
 1. Complete **Open and prepare the project** above.
 2. Open **File → Build Profiles**, select Android, and switch the active platform if Unity requests it.
-3. In **Project Settings → XR Plug-in Management → Android**, confirm **ARCore** is enabled. The setup command sets ARCore as required and enables automatic XR startup.
+3. In **Project Settings → XR Plug-in Management → Android**, confirm **ARCore** is enabled. Android XR automatic loading is enabled in the project settings.
 4. Confirm the package ID is `edu.gitar.learning`, then choose **Build** or **Build And Run**. Use a debug APK for classroom testing. Configure a release keystore in Player Settings before publishing.
 5. Keep the first APK on the same computer and note its file size. Unity's generated APK is not included in this repository.
 

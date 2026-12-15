@@ -11,7 +11,7 @@ This is a planned checklist. No Android device measurements or undergraduate fee
 - [ ] Open with Unity 6000.3.26f1 and wait for a clean Console.
 - [ ] Run **Git AR Learning → Build App Pages and Android Setup**.
 - [ ] Confirm SplashScreen continues to MainMenu.
-- [ ] Open each of the five modules from the selection page and use Previous/Next module navigation.
+- [ ] Open each of the five modules from the selection page and use its five module tabs plus Previous/Next controls; confirm the active scene stays `ARLearning` while switching.
 - [ ] Open Pre-Test, finish all 25 questions, confirm feedback and automatic advance, then confirm the total and per-module scores on Results.
 - [ ] Repeat with Post-Test and confirm its question wording differs and the score is saved separately.
 - [ ] Retry each test and verify that the results are replaced with the latest attempt.
