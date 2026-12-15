@@ -18,6 +18,7 @@ public class GitARExperienceSupport : MonoBehaviour
     private ARPlaneManager planes;
     private Camera arCamera;
     private Transform placedRoot;
+    private Transform placementIndicator;
     private TMP_Text status;
     private bool placed;
     private bool trackingPreviouslyLost;
@@ -28,15 +29,27 @@ public class GitARExperienceSupport : MonoBehaviour
         if (Application.isEditor) return;
         ConfigureAR();
         CreateStatusUI();
+#if UNITY_ANDROID && !UNITY_EDITOR
+        if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Camera))
+            UnityEngine.Android.Permission.RequestUserPermission(UnityEngine.Android.Permission.Camera);
+#endif
         ARSession.stateChanged += OnStateChanged;
-        OnStateChanged(ARSession.state);
+        SetSessionStatus(ARSession.state);
     }
 
     private void OnDestroy() { ARSession.stateChanged -= OnStateChanged; }
 
+    private void OnApplicationFocus(bool hasFocus)
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        if (hasFocus && UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Camera) && status != null)
+            status.text = "Camera permission granted · move your phone slowly to scan a surface";
+#endif
+    }
+
     private void ConfigureAR()
     {
-        ARSession session = FindObjectOfType<ARSession>();
+        ARSession session = FindFirstObjectByType<ARSession>();
         if (session == null) session = new GameObject("AR Session").AddComponent<ARSession>();
         ARInputManager inputManager = session.GetComponent<ARInputManager>();
         if (inputManager == null) session.gameObject.AddComponent<ARInputManager>();
@@ -66,6 +79,12 @@ public class GitARExperienceSupport : MonoBehaviour
         GameObject planePrefab = Resources.Load<GameObject>("ARPlaneVisualizer");
         if (planePrefab != null) planes.planePrefab = planePrefab;
 
+        GameObject indicator = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        indicator.name = "AR Placement Indicator"; indicator.transform.localScale = new Vector3(0.16f, 0.008f, 0.16f);
+        Collider indicatorCollider = indicator.GetComponent<Collider>(); if (indicatorCollider != null) Destroy(indicatorCollider);
+        indicator.GetComponent<Renderer>().material.color = new Color(0.12f, 0.8f, 0.94f, 0.9f);
+        indicator.SetActive(false); placementIndicator = indicator.transform;
+
         foreach (string candidate in ContentNames)
         {
             GameObject content = GameObject.Find(candidate);
@@ -79,7 +98,7 @@ public class GitARExperienceSupport : MonoBehaviour
         }
         if (placedRoot != null) placedRoot.gameObject.SetActive(false);
 
-        if (FindObjectOfType<EventSystem>() == null)
+        if (FindFirstObjectByType<EventSystem>() == null)
         {
             GameObject events = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         }
@@ -87,7 +106,7 @@ public class GitARExperienceSupport : MonoBehaviour
 
     private void CreateStatusUI()
     {
-        Canvas canvas = FindObjectOfType<Canvas>();
+        Canvas canvas = FindFirstObjectByType<Canvas>();
         if (canvas == null)
         {
             GameObject c = new GameObject("AR Status Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -110,13 +129,24 @@ public class GitARExperienceSupport : MonoBehaviour
 
     private void OnStateChanged(ARSessionStateChangedEventArgs args)
     {
+        SetSessionStatus(args.state);
+    }
+
+    private void SetSessionStatus(ARSessionState state)
+    {
         if (status == null) return;
-        switch (args.state)
+#if UNITY_ANDROID && !UNITY_EDITOR
+        if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Camera))
+        {
+            status.text = "Camera permission is needed for AR. Allow access when prompted, or in Android app settings.";
+            return;
+        }
+#endif
+        switch (state)
         {
             case ARSessionState.None: case ARSessionState.CheckingAvailability: status.text = "Checking ARCore support…"; break;
             case ARSessionState.NeedsInstall: status.text = "ARCore is required. Follow the install prompt to continue."; break;
             case ARSessionState.Unsupported: status.text = "This device does not support ARCore."; break;
-            case ARSessionState.NeedsUserPermission: status.text = "Camera permission is needed for AR. Allow access in Android settings."; break;
             case ARSessionState.SessionInitializing: status.text = "Starting AR tracking… Move your phone slowly."; break;
             case ARSessionState.SessionTracking: status.text = placed ? "AR tracking active · tap an object to select it; pinch to scale" : "AR tracking active · scan a flat surface, then tap to place"; break;
         }
@@ -136,6 +166,17 @@ public class GitARExperienceSupport : MonoBehaviour
             if (status != null) status.text = placed ? "Tracking restored · tap an object to select it" : "Tracking restored · scan a flat surface, then tap to place";
         }
 
+        if (!placed && raycaster != null)
+        {
+            Vector2 center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            bool foundPlane = raycaster.Raycast(center, Hits, TrackableType.PlaneWithinPolygon);
+            if (placementIndicator != null)
+            {
+                placementIndicator.gameObject.SetActive(foundPlane);
+                if (foundPlane) placementIndicator.SetPositionAndRotation(Hits[0].pose.position + Vector3.up * 0.01f, Hits[0].pose.rotation);
+            }
+        }
+
         if (Touchscreen.current == null) return;
         if (placed && placedRoot != null && Touchscreen.current.touches.Count >= 2)
         {
@@ -153,7 +194,7 @@ public class GitARExperienceSupport : MonoBehaviour
         var touch = Touchscreen.current.primaryTouch;
         if (!touch.press.wasPressedThisFrame) return;
         Vector2 point = touch.position.ReadValue();
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(touch.touchId.ReadValue())) return;
+        if (IsPointerOverUI(point)) return;
 
         if (placed && placedRoot != null)
         {
@@ -199,6 +240,15 @@ public class GitARExperienceSupport : MonoBehaviour
         GameObject node = GameObject.CreatePrimitive(PrimitiveType.Sphere); node.name = "Git Commit Node"; node.transform.SetParent(group.transform, false); node.transform.localPosition = new Vector3(0, 0.17f, 0); node.transform.localScale = Vector3.one * 0.22f;
         foreach (Renderer renderer in group.GetComponentsInChildren<Renderer>()) renderer.material.color = new Color(0.15f, 0.52f, 0.9f);
         return group.transform;
+    }
+
+    private static bool IsPointerOverUI(Vector2 screenPosition)
+    {
+        if (EventSystem.current == null) return false;
+        PointerEventData pointer = new PointerEventData(EventSystem.current) { position = screenPosition };
+        List<RaycastResult> results = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(pointer, results);
+        return results.Count > 0;
     }
 
     public void ResetPlacement()

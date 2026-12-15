@@ -1,14 +1,17 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEditor.XR.ARCore;
+using UnityEditor.XR.Management;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.Management;
 
 /// <summary>One-time editor setup for app pages, shared AR plane visuals, and Android build scenes.</summary>
 public static class GitARProjectBuilder
@@ -73,13 +76,14 @@ public static class GitARProjectBuilder
         var ui = CreateBaseScene(sceneName, sceneName == "PreQuiz" ? "PRE-TEST" : "POST-TEST", "25 questions · 5 for each learning module");
         TMP_Text progress = AddText(ui.content, "Quiz Progress", "Question 1 of 25", new Vector2(0.08f, 0.69f), new Vector2(0.92f, 0.74f), 22, TextAlignmentOptions.Center);
         TMP_Text question = AddText(ui.content, "Quiz Question", "", new Vector2(0.08f, 0.48f), new Vector2(0.92f, 0.68f), 28, TextAlignmentOptions.Center);
-        TMP_Text feedback = AddText(ui.content, "Quiz Feedback", "Choose the best answer.", new Vector2(0.08f, 0.38f), new Vector2(0.92f, 0.47f), 20, TextAlignmentOptions.Center);
+        TMP_Text feedback = AddText(ui.content, "Quiz Feedback", "Choose the best answer.", new Vector2(0.08f, 0.405f), new Vector2(0.92f, 0.46f), 20, TextAlignmentOptions.Center);
         Button[] answers = new Button[4]; TMP_Text[] answerLabels = new TMP_Text[4];
         for (int i = 0; i < 4; i++)
         {
             answers[i] = AddButton(ui.content, "Answer " + (i + 1), 1000 - i * 165, null, false);
             answerLabels[i] = answers[i].GetComponentInChildren<TMP_Text>();
-            RectTransform rect = answers[i].GetComponent<RectTransform>(); rect.anchorMin = new Vector2(0.1f, 0.14f + i * 0.09f); rect.anchorMax = new Vector2(0.9f, 0.14f + i * 0.09f + 0.075f); rect.offsetMin = rect.offsetMax = Vector2.zero;
+            float bottom = 0.11f + i * 0.072f;
+            RectTransform rect = answers[i].GetComponent<RectTransform>(); rect.anchorMin = new Vector2(0.1f, bottom); rect.anchorMax = new Vector2(0.9f, bottom + 0.065f); rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
         Button next = AddButton(ui.content, "Next Question", 280, "Next question", false);
         RectTransform nextRect = next.GetComponent<RectTransform>(); nextRect.anchorMin = new Vector2(0.57f, 0.055f); nextRect.anchorMax = new Vector2(0.92f, 0.11f); nextRect.offsetMin = nextRect.offsetMax = Vector2.zero;
@@ -142,7 +146,7 @@ public static class GitARProjectBuilder
     {
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)); go.transform.SetParent(parent, false);
         RectTransform rect = go.GetComponent<RectTransform>(); rect.anchorMin = min; rect.anchorMax = max; rect.offsetMin = rect.offsetMax = Vector2.zero;
-        TextMeshProUGUI text = go.GetComponent<TextMeshProUGUI>(); text.text = value; text.fontSize = size; text.color = Color.white; text.alignment = alignment; text.enableWordWrapping = true;
+        TextMeshProUGUI text = go.GetComponent<TextMeshProUGUI>(); text.text = value; text.fontSize = size; text.color = Color.white; text.alignment = alignment; text.textWrappingMode = TextWrappingModes.Normal;
         if (TMP_Settings.defaultFontAsset != null) text.font = TMP_Settings.defaultFontAsset;
         return text;
     }
@@ -197,6 +201,15 @@ public static class GitARProjectBuilder
         Material material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/ARPlaneTint.mat");
         if (material == null) { material = new Material(shader); material.name = "AR Plane Tint"; AssetDatabase.CreateAsset(material, "Assets/Resources/ARPlaneTint.mat"); }
         material.color = new Color(0.08f, 0.55f, 0.95f, 0.18f);
+        if (shader != null && shader.name.StartsWith("Universal Render Pipeline"))
+        {
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        }
         GameObject plane = new GameObject("AR Plane Visual", typeof(MeshFilter), typeof(MeshRenderer), typeof(ARPlane), typeof(ARPlaneMeshVisualizer));
         plane.GetComponent<MeshRenderer>().sharedMaterial = material;
         PrefabUtility.SaveAsPrefabAsset(plane, "Assets/Resources/ARPlaneVisualizer.prefab");
@@ -304,9 +317,11 @@ public static class GitARProjectBuilder
         foreach (string path in paths)
         {
             Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
-            GameObject root = new GameObject("Git AR Runtime Support");
-            root.AddComponent<GitARModuleNavigation>(); root.AddComponent<GitARExperienceSupport>();
-            if (Object.FindObjectOfType<EventSystem>() == null) new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            GitARModuleNavigation navigation = Object.FindFirstObjectByType<GitARModuleNavigation>();
+            GameObject root = navigation != null ? navigation.gameObject : new GameObject("Git AR Runtime Support");
+            if (root.GetComponent<GitARModuleNavigation>() == null) root.AddComponent<GitARModuleNavigation>();
+            if (Object.FindFirstObjectByType<GitARExperienceSupport>() == null) root.AddComponent<GitARExperienceSupport>();
+            if (Object.FindFirstObjectByType<EventSystem>() == null) new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
         }
     }
@@ -314,11 +329,20 @@ public static class GitARProjectBuilder
     private static void SetupPlayerSettings()
     {
         PlayerSettings.productName = "Git AR Learning";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "edu.gitar.learning");
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "edu.gitar.learning");
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
         ARCoreSettings arCore = AssetDatabase.LoadAssetAtPath<ARCoreSettings>("Assets/XR/Settings/AR Core Settings.asset");
         if (arCore != null) { arCore.requirement = ARCoreSettings.Requirement.Required; EditorUtility.SetDirty(arCore); }
+        XRGeneralSettings xrSettings = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Android);
+        if (xrSettings != null && xrSettings.AssignedSettings != null)
+        {
+            xrSettings.InitManagerOnStart = true;
+            xrSettings.AssignedSettings.automaticLoading = true;
+            xrSettings.AssignedSettings.automaticRunning = true;
+            EditorUtility.SetDirty(xrSettings);
+            EditorUtility.SetDirty(xrSettings.AssignedSettings);
+        }
     }
 
     private static void SetupBuildScenes()

@@ -50,9 +50,12 @@ public class GitModuleLearningGuide : MonoBehaviour
     {
         GameObject target = GameObject.Find(hint) ?? GameObject.Find(hint + "Model") ?? GameObject.Find(hint + "File");
         if (target == null) return;
+        MaterialPropertyBlock block = new MaterialPropertyBlock();
         foreach (Renderer renderer in target.GetComponentsInChildren<Renderer>())
         {
-            if (renderer.material != null) renderer.material.SetColor("_EmissionColor", new Color(0.12f, 0.35f, 0.65f));
+            renderer.GetPropertyBlock(block);
+            block.SetColor("_EmissionColor", new Color(0.12f, 0.35f, 0.65f));
+            renderer.SetPropertyBlock(block);
         }
     }
 

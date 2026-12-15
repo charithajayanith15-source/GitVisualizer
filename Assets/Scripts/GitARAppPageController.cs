@@ -19,7 +19,7 @@ public class GitARPageButton : MonoBehaviour
     }
     private void InvokeAction()
     {
-        GitARAppPageController controller = FindObjectOfType<GitARAppPageController>();
+        GitARAppPageController controller = FindFirstObjectByType<GitARAppPageController>();
         if (controller != null) controller.Activate(action);
     }
 }
@@ -29,7 +29,7 @@ public class GitARAppPageController : MonoBehaviour
     private void Start()
     {
         AudioListener.volume = PlayerPrefs.GetFloat("GitAR.Volume", 1f);
-        Slider volume = FindObjectOfType<Slider>();
+        Slider volume = FindFirstObjectByType<Slider>();
         if (volume != null)
         {
             volume.value = AudioListener.volume;

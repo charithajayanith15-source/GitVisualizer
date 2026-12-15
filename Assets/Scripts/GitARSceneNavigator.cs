@@ -59,7 +59,6 @@ public class GitARSceneNavigator : MonoBehaviour
 /// <summary>Adds persistent app navigation to the existing AR scenes without replacing their content.</summary>
 public class GitARModuleNavigation : MonoBehaviour
 {
-    private static Font font;
     private GitARSceneNavigator navigator;
 
     private void Start()
@@ -71,8 +70,8 @@ public class GitARModuleNavigation : MonoBehaviour
 
     private void BuildNavigationBar()
     {
-        if (FindObjectOfType<Canvas>() == null) return;
-        if (FindObjectOfType<EventSystem>() == null)
+        if (FindFirstObjectByType<Canvas>() == null) return;
+        if (FindFirstObjectByType<EventSystem>() == null)
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         GameObject canvasObject = new GameObject("Git AR Navigation", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         Canvas canvas = canvasObject.GetComponent<Canvas>();
@@ -140,7 +139,7 @@ public class GitARModuleNavigation : MonoBehaviour
     {
         GameObject textObject = new GameObject("Lesson Text", typeof(RectTransform), typeof(TextMeshProUGUI));
         textObject.transform.SetParent(parent, false);
-        TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>(); text.fontSize = size; text.fontStyle = style; text.color = Color.white; text.enableWordWrapping = true;
+        TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>(); text.fontSize = size; text.fontStyle = style; text.color = Color.white; text.textWrappingMode = TextWrappingModes.Normal;
         return text;
     }
 
@@ -176,7 +175,7 @@ public static class GitARStartup
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (scene.name.StartsWith("Module") && FindObjectOfType<GitARModuleNavigation>() == null)
+        if (scene.name.StartsWith("Module") && UnityEngine.Object.FindFirstObjectByType<GitARModuleNavigation>() == null)
         {
             GameObject support = new GameObject("Git AR Module Support");
             support.AddComponent<GitARModuleNavigation>();
