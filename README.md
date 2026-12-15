@@ -17,11 +17,12 @@ The menu command is repeatable and rebuilds the one-scene app shell and Scriptab
 - 25 multiple-choice questions for each pre-lesson and post-lesson assessment; scores are saved locally with `PlayerPrefs`.
 - Buttons bind their actions in code. Module switching stays in the same scene.
 - Android plane placement uses AR Foundation. If AR tracking is unavailable (for example, in Editor preview), a visible camera-relative model is shown.
+- The setup command generates nine lightweight, original Git concept prefabs (working file, staging area, commit, commit history, branch rails, merge point, conflict marker, local repository, and remote repository/pull request).
 - Narration recordings are not included; lesson text provides the subtitles and read-along content.
 
 ## Android build
 
-After generating the scene, switch to Android in Build Profiles and build `Assets/Scenes/ARLearning.unity`. The setup menu sets the app ID to `edu.gitar.learning`, portrait orientation, Android API 26 minimum, and the legacy touch input module used by the runtime UI. Confirm ARCore is enabled in **Project Settings → XR Plug-in Management → Android** and build on an ARCore-compatible device.
+After generating the scene, switch to Android in Build Profiles and build `Assets/Scenes/ARLearning.unity`. The setup menu sets the app ID to `edu.gitar.learning`, portrait orientation, Android API 26 minimum, and both Unity input backends so AR pose tracking and touch controls are available. Confirm ARCore is enabled in **Project Settings → XR Plug-in Management → Android** and build on an ARCore-compatible device.
 
 No APK, phone performance measurements, or learner study findings are included. Run the checklists in `Documentation/TESTING.md`, then record real device measurements and at least eight consenting undergraduate participants' anonymous results before claiming the PDF's performance and learning targets.
 
@@ -33,6 +34,7 @@ Assets/Scripts/GitARLearningApp.cs            UI, lessons, assessment, AR placem
 Assets/Scripts/GitARLessonContent.cs          ScriptableObject content schema
 Assets/Scenes/ARLearning.unity                Generated single scene (create from the menu)
 Assets/Resources/GitARLessonContent.asset     Generated five-module and quiz content (create from the menu)
+Assets/Resources/GitARModels/                 Generated low-poly Git concept prefabs
 Documentation/                                User guide, study and validation plans
 Packages/                                     Unity, AR Foundation, ARCore and URP dependencies
 ProjectSettings/                              Android, XR and project configuration
