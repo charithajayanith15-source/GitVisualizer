@@ -17,7 +17,7 @@ public class GitQuizSceneController : MonoBehaviour
     public TMP_Text nextButtonLabel;
 
     private GitLearningContent.Question[] questions;
-    private int moduleIndex;
+    private int[] moduleScores = new int[GitLearningContent.ModuleCount];
     private int questionIndex;
     private int score;
     private bool answered;
@@ -26,9 +26,10 @@ public class GitQuizSceneController : MonoBehaviour
     private void Start()
     {
         postTest = SceneManager.GetActiveScene().name == "PostQuiz";
-        moduleIndex = Mathf.Clamp(PlayerPrefs.GetInt("GitAR.SelectedModule", 0), 0, GitLearningContent.ModuleCount - 1);
-        questions = GitLearningContent.GetQuestions(moduleIndex, postTest);
-        if (titleText != null) titleText.text = (postTest ? "Post-Test" : "Pre-Test") + " · " + GitLearningContent.ModuleNames[moduleIndex];
+        System.Collections.Generic.List<GitLearningContent.Question> allQuestions = new System.Collections.Generic.List<GitLearningContent.Question>();
+        for (int m = 0; m < GitLearningContent.ModuleCount; m++) allQuestions.AddRange(GitLearningContent.GetQuestions(m, postTest));
+        questions = allQuestions.ToArray();
+        if (titleText != null) titleText.text = (postTest ? "Post-Test" : "Pre-Test") + " · Git Foundations";
         if (nextButton != null) nextButton.onClick.AddListener(NextQuestion);
         for (int i = 0; i < answerButtons.Length; i++)
         {
@@ -60,7 +61,7 @@ public class GitQuizSceneController : MonoBehaviour
         answered = true;
         var q = questions[questionIndex];
         bool correct = selected == q.answer;
-        if (correct) score++;
+        if (correct) { score++; moduleScores[questionIndex / 5]++; }
         if (feedbackText != null) feedbackText.text = (correct ? "Correct! " : "Not quite. The answer is " + q.choices[q.answer] + ". ") + q.explanation;
         for (int i = 0; i < answerButtons.Length; i++) if (answerButtons[i] != null) answerButtons[i].interactable = false;
         if (progressText != null) progressText.text = "Question " + (questionIndex + 1) + " of " + questions.Length + "   ·   Score " + score;
@@ -82,11 +83,11 @@ public class GitQuizSceneController : MonoBehaviour
     private void FinishQuiz()
     {
         string key = postTest ? "GitAR.Post." : "GitAR.Pre.";
-        PlayerPrefs.SetInt(key + "Module" + (moduleIndex + 1), score);
-        PlayerPrefs.SetInt(key + "Total", PlayerPrefs.GetInt(key + "Total", 0) + score);
+        for (int i = 0; i < GitLearningContent.ModuleCount; i++) PlayerPrefs.SetInt(key + "Module" + (i + 1), moduleScores[i]);
+        PlayerPrefs.SetInt(key + "Total", score);
         PlayerPrefs.SetInt("GitAR.LastQuizScore", score);
         PlayerPrefs.SetInt("GitAR.LastQuizTotal", questions.Length);
-        PlayerPrefs.SetInt("GitAR.LastQuizModule", moduleIndex);
+        PlayerPrefs.SetInt("GitAR.LastQuizModule", -1);
         PlayerPrefs.SetInt("GitAR.LastQuizWasPost", postTest ? 1 : 0);
         PlayerPrefs.Save();
         SceneManager.LoadScene("Results");

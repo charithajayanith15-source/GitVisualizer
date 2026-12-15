@@ -2,6 +2,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 
 /// <summary>Navigation helpers for the app shell and the five existing module scenes.</summary>
 public class GitARSceneNavigator : MonoBehaviour
@@ -70,6 +72,8 @@ public class GitARModuleNavigation : MonoBehaviour
     private void BuildNavigationBar()
     {
         if (FindObjectOfType<Canvas>() == null) return;
+        if (FindObjectOfType<EventSystem>() == null)
+            new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         GameObject canvasObject = new GameObject("Git AR Navigation", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         Canvas canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -98,6 +102,46 @@ public class GitARModuleNavigation : MonoBehaviour
         }
         AddButton(bar.transform, "Pre-Test", navigator.OpenPreTest);
         AddButton(bar.transform, "Post-Test", navigator.OpenPostTest);
+
+        int moduleIndex = ModuleIndex(SceneManager.GetActiveScene().name);
+        if (moduleIndex >= 0) BuildLessonGuide(canvas.transform, moduleIndex);
+    }
+
+    private void BuildLessonGuide(Transform canvas, int moduleIndex)
+    {
+        GitModuleLearningGuide guide = gameObject.AddComponent<GitModuleLearningGuide>();
+        guide.moduleIndex = moduleIndex;
+        guide.narrationSource = gameObject.AddComponent<AudioSource>();
+        GameObject panel = new GameObject("Lesson Guide", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
+        panel.transform.SetParent(canvas, false);
+        RectTransform panelRect = panel.GetComponent<RectTransform>();
+        panelRect.anchorMin = new Vector2(0.06f, 0.73f); panelRect.anchorMax = new Vector2(0.94f, 0.97f);
+        panelRect.offsetMin = panelRect.offsetMax = Vector2.zero;
+        panel.GetComponent<Image>().color = new Color(0.035f, 0.08f, 0.14f, 0.92f);
+        VerticalLayoutGroup vertical = panel.GetComponent<VerticalLayoutGroup>();
+        vertical.padding = new RectOffset(18, 18, 10, 10); vertical.spacing = 4; vertical.childControlHeight = true; vertical.childForceExpandHeight = false;
+        guide.moduleTitle = AddGuideText(panel.transform, 26, FontStyles.Bold);
+        guide.stepText = AddGuideText(panel.transform, 19, FontStyles.Bold);
+        guide.explanationText = AddGuideText(panel.transform, 17, FontStyles.Normal);
+        guide.commandText = AddGuideText(panel.transform, 18, FontStyles.Bold);
+        GameObject progressObject = new GameObject("Lesson Progress", typeof(RectTransform), typeof(Slider));
+        progressObject.transform.SetParent(panel.transform, false);
+        guide.progress = progressObject.GetComponent<Slider>(); guide.progress.minValue = 0; guide.progress.maxValue = 1; guide.progress.interactable = false;
+        GameObject controls = new GameObject("Lesson Controls", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+        controls.transform.SetParent(panel.transform, false);
+        HorizontalLayoutGroup row = controls.GetComponent<HorizontalLayoutGroup>(); row.spacing = 8; row.childForceExpandWidth = true;
+        guide.previousButton = AddButton(controls.transform, "Previous step", guide.PreviousStep);
+        guide.nextButton = AddButton(controls.transform, "Next step", guide.NextStep);
+        guide.resetButton = AddButton(controls.transform, "Reset lesson", guide.ResetLesson);
+        guide.replayNarrationButton = AddButton(controls.transform, "Replay narration", guide.ReplayNarration);
+    }
+
+    private static TMP_Text AddGuideText(Transform parent, float size, FontStyles style)
+    {
+        GameObject textObject = new GameObject("Lesson Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+        textObject.transform.SetParent(parent, false);
+        TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>(); text.fontSize = size; text.fontStyle = style; text.color = Color.white; text.enableWordWrapping = true;
+        return text;
     }
 
     private static Button AddButton(Transform parent, string label, UnityEngine.Events.UnityAction action)
@@ -133,6 +177,10 @@ public static class GitARStartup
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         if (scene.name.StartsWith("Module") && FindObjectOfType<GitARModuleNavigation>() == null)
-            new GameObject("Git AR Module Navigation").AddComponent<GitARModuleNavigation>();
+        {
+            GameObject support = new GameObject("Git AR Module Support");
+            support.AddComponent<GitARModuleNavigation>();
+            support.AddComponent<GitARExperienceSupport>();
+        }
     }
 }
